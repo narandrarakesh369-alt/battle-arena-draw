@@ -297,6 +297,7 @@ func _build_victory_overlay() -> void:
 	_overlay.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
+	card.name = "VictoryCard"
 	card.custom_minimum_size = Vector2(520, 0)
 	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 24, 2, 16))
 	center.add_child(card)
@@ -423,3 +424,9 @@ func _on_battle_finished(result: Dictionary) -> void:
 	)
 	_overlay_next_btn.visible = can_next
 	_overlay.visible = true
+	var vcard: Control = _overlay.find_child("VictoryCard", true, false) as Control
+	if vcard != null:
+		vcard.pivot_offset = vcard.size * 0.5
+		Tweens2D.add_appear(create_tween(), vcard, {"default_scale": Vector2.ONE, "duration": 0.55})
+	if _view != null:
+		Tweens2D.add_shake(create_tween(), _view, {"range": 6.0, "duration": 0.28, "intval": 0.03, "decay": 0.85})

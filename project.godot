@@ -25,6 +25,7 @@ SaveManager="*res://scripts/autoload/save_manager.gd"
 SceneRouter="*res://scripts/autoload/scene_router.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 UpdateChecker="*res://scripts/autoload/update_checker.gd"
+Tweens2D="*res://addons/tweens_2d/tweens_2d.gd"
 
 [display]
 

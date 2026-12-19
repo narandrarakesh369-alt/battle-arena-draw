@@ -548,10 +548,11 @@ func _build_info_modal() -> void:
 	add_child(_modal_layer)
 
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_modal_layer.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
+	card.name = "ModalCard"
 	card.custom_minimum_size = Vector2(520, 0)
 	card.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 24, 5, 16, 22, 16))
 	center.add_child(card)
@@ -613,6 +614,7 @@ func _open_daily_reward_modal() -> void:
 		_modal_body.text = "Today's reward has already been claimed.\nPlay Campaign or Custom Battles to earn more coins!"
 		_modal_action_btn.visible = false
 	_modal_layer.visible = true
+	_pop_modal_card()
 
 
 func _open_leaderboard_modal() -> void:
@@ -629,6 +631,7 @@ func _open_leaderboard_modal() -> void:
 		CampaignPresets.get_campaign_stage_count(),
 	]
 	_modal_layer.visible = true
+	_pop_modal_card()
 
 
 func _open_how_to_play_modal() -> void:
@@ -637,6 +640,14 @@ func _open_how_to_play_modal() -> void:
 	_modal_action_btn.visible = false
 	_modal_body.text = "1. Pick a mode (Play, Campaign, or Sandbox).\n2. Select a warrior portrait at the bottom.\n3. Draw with your finger on the battlefield to spawn Red (left) and Blue (right) armies.\n4. Use Brush Size, Eraser, Undo/Redo, and Save/Load to craft formations.\n5. Press START to watch the automatic clash with battle sounds & speed controls!"
 	_modal_layer.visible = true
+	_pop_modal_card()
+
+
+func _pop_modal_card() -> void:
+	var card: Control = _modal_layer.find_child("ModalCard", true, false) as Control
+	if card != null:
+		card.pivot_offset = card.size * 0.5
+		Tweens2D.add_appear(create_tween(), card, {"default_scale": Vector2.ONE, "duration": 0.48})
 
 
 func _comic_title_label(txt: String, font_size: int, fill: Color, outline: int) -> Label:
@@ -689,15 +700,14 @@ func _start_ui_animations() -> void:
 
 	if _play_btn != null:
 		_play_btn.pivot_offset = _play_btn.size * 0.5
-		_play_btn.scale = Vector2(0.65, 0.65)
+		_play_btn.scale = Vector2.ONE
 		var intro: Tween = create_tween()
-		intro.tween_property(_play_btn, "scale", Vector2.ONE, 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Tweens2D.add_appear(intro, _play_btn, {"default_scale": Vector2.ONE, "duration": 0.45})
 		intro.finished.connect(func() -> void:
 			if not is_instance_valid(_play_btn):
 				return
 			var pulse: Tween = create_tween().set_loops()
-			pulse.tween_property(_play_btn, "scale", Vector2(1.055, 1.055), 0.72).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			pulse.tween_property(_play_btn, "scale", Vector2(0.985, 0.985), 0.72).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			Tweens2D.add_pulse(pulse, _play_btn, {"amount": 1.07, "duration": 1.4})
 		)
 
 

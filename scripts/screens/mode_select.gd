@@ -529,11 +529,11 @@ func _play_entrance_tweens() -> void:
 	for i in _cards.size():
 		var c: Control = _cards[i]
 		c.pivot_offset = c.size * 0.5
-		c.scale = Vector2(0.86, 0.86)
 		c.modulate.a = 0.0
-		var tw: Tween = create_tween().set_parallel(true)
-		tw.tween_property(c, "scale", Vector2.ONE, 0.36).set_delay(float(i) * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(c, "modulate:a", 1.0, 0.22).set_delay(float(i) * 0.07)
+		var tw: Tween = create_tween()
+		tw.tween_interval(float(i) * 0.06)
+		tw.parallel().tween_property(c, "modulate:a", 1.0, 0.20)
+		Tweens2D.add_appear(tw, c, {"default_scale": Vector2.ONE, "duration": 0.42})
 
 
 func _outlined_lbl(txt: String, font_size: int, fill: Color, outline: int) -> Label:
