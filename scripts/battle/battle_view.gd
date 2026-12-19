@@ -53,15 +53,11 @@ func _draw() -> void:
 	if simulation == null:
 		return
 
-	# Draw fading defeated unit markers beneath active soldiers
+	# Draw defeated units tumbling flat & fading out (Die animation state)
 	for u in simulation.units:
 		if u.alive or u.death_alpha <= 0.02:
 			continue
-		var col: Color = GameState.get_team_color(u.team as GameState.Team)
-		draw_circle(u.pos, u.def.radius * 0.72, Color(col.r, col.g, col.b, u.death_alpha * 0.35))
-		var r: float = u.def.radius * 0.42
-		draw_line(u.pos + Vector2(-r, -r), u.pos + Vector2(r, r), Color(col.r, col.g, col.b, u.death_alpha * 0.7), 2.0)
-		draw_line(u.pos + Vector2(r, -r), u.pos + Vector2(-r, r), Color(col.r, col.g, col.b, u.death_alpha * 0.7), 2.0)
+		UnitRenderer.draw_fallen_unit(self, u.pos, u.def, u.team, u.facing_x, u.death_alpha)
 
 	# Depth-sort alive units
 	_draw_order.clear()
@@ -73,7 +69,9 @@ func _draw() -> void:
 	)
 
 	for u in _draw_order:
-		var bob: float = sin(u.bob_phase) * 1.4 if u.vel.length_squared() > 25.0 else sin(u.bob_phase * 0.35) * 0.6
+		var moving: bool = u.vel.length_squared() > 25.0
+		var bob: float = -absf(sin(u.bob_phase)) * 3.8 if moving else sin(u.bob_phase * 0.35) * 1.4
+		var walk_tilt: float = sin(u.bob_phase) * 0.11 if moving else sin(u.bob_phase * 0.35) * 0.02
 		UnitRenderer.draw_unit(
 			self,
 			u.pos,
@@ -85,7 +83,9 @@ func _draw() -> void:
 			u.hp / maxf(1.0, u.max_hp),
 			show_health_bars,
 			u.def.unit_type == UnitDefinition.UnitType.COMMANDER,
-			u.attack_swing
+			u.attack_swing,
+			walk_tilt,
+			moving
 		)
 
 	# Draw pooled projectiles (arrows)

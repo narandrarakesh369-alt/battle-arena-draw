@@ -110,28 +110,23 @@ func _draw() -> void:
 	var ped_col: Color = Color(0.65, 0.69, 0.76, 0.16) if is_locked else Color(accent.r, accent.g, accent.b, 0.14)
 	draw_circle(center + Vector2(0.0, 2.0), ped_r, ped_col)
 
-	# Render the actual warrior image centered & slightly zoomed for crisp readability
+	# Render the actual high-detail chibi armored warrior portrait
 	if unit_def != null:
-		var scale_factor: float = clampf(minf(size.x, size.y) / 52.0, 0.85, 1.48)
-		var y_shift: float = 11.5 if unit_def.unit_type == UnitDefinition.UnitType.COMMANDER else 6.0
-		var origin: Vector2 = center + Vector2(-2.0, y_shift * scale_factor)
-		if _pressed:
-			scale_factor *= 0.94
-		draw_set_transform(origin, 0.0, Vector2(scale_factor, scale_factor))
-		UnitRenderer.draw_unit(
-			self,
-			Vector2.ZERO,
-			unit_def,
-			display_team,
-			1.0 if display_team == int(GameState.Team.RED) else -1.0,
-			0.0,
-			0.0,
-			1.0,
-			false,
-			false,
-			0.0
-		)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var tex: Texture2D = UnitRenderer.get_unit_texture(unit_def.id, display_team)
+		if tex != null:
+			var pad: float = 5.0 if show_cost_chip else 4.0
+			var box_sz: float = minf(size.x, size.y) - pad * 2.0
+			if _pressed:
+				box_sz *= 0.92
+			var dst: Rect2 = Rect2(center.x - box_sz * 0.5, center.y - box_sz * 0.5, box_sz, box_sz)
+			var tint: Color = Color(0.65, 0.68, 0.74, 0.55) if is_locked else Color.WHITE
+			draw_texture_rect(tex, dst, false, tint)
+		else:
+			var scale_factor: float = clampf(minf(size.x, size.y) / 52.0, 0.85, 1.48)
+			var origin: Vector2 = center + Vector2(-2.0, 6.0 * scale_factor)
+			draw_set_transform(origin, 0.0, Vector2(scale_factor, scale_factor))
+			UnitRenderer.draw_unit(self, Vector2.ZERO, unit_def, display_team, 1.0, 0.0, 0.0, 1.0, false, false, 0.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Minimal numeric point-cost badge (bottom-right)
 	if show_cost_chip and unit_def != null and not is_locked:

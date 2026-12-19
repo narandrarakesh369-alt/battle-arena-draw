@@ -325,7 +325,7 @@ func _build_bottom_palette() -> PanelContainer:
 	_unit_buttons.clear()
 	for def in UnitCatalog.get_all():
 		var portrait: UnitPortrait = UnitPortrait.new()
-		portrait.custom_minimum_size = Vector2(92, 66)
+		portrait.custom_minimum_size = Vector2(96, 74)
 		portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		portrait.setup(def, int(GameState.active_team), true, true)
 		portrait.clicked.connect(func() -> void:

@@ -1,8 +1,23 @@
 class_name UnitRenderer
 extends RefCounted
-## Original procedural 2D unit renderer shared between the Army Editor preview
-## and the Battle Arena simulation. Zero external copyrighted art required.
-## Draws readable silhouettes, weapons, shields, banners, and team rings at 60 FPS.
+## High-detail 2D chibi armored warrior renderer shared across:
+## - Army Editor formation preview
+## - Battle Arena live combat (Idle, Walk, Attack, Hit, Die states!)
+## - UnitPortrait icons in Army Editor & Unit Collection
+## Loads & caches all 12 transparent PNG sprites from assets/sprites/army/.
+
+static var _tex_cache: Dictionary = {}
+
+
+static func get_unit_texture(unit_id: StringName, team: int) -> Texture2D:
+	var team_str: String = "red" if team == int(GameState.Team.RED) else "blue"
+	var key: String = "%s_%s" % [team_str, String(unit_id)]
+	if _tex_cache.has(key):
+		return _tex_cache[key] as Texture2D
+	var path: String = "res://assets/sprites/army/%s.png" % key
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_tex_cache[key] = tex
+	return tex
 
 
 static func draw_unit(
@@ -16,109 +31,94 @@ static func draw_unit(
 	hp_ratio: float = 1.0,
 	show_hp_bar: bool = false,
 	show_aura: bool = false,
-	attack_swing: float = 0.0
+	attack_swing: float = 0.0,
+	walk_tilt: float = 0.0,
+	is_moving: bool = false
 ) -> void:
 	if def == null:
 		return
 
 	var base_color: Color = UITheme.ACCENT_RED if team == int(GameState.Team.RED) else UITheme.ACCENT_BLUE
-	var dark_color: Color = UITheme.ACCENT_RED_DARK if team == int(GameState.Team.RED) else UITheme.ACCENT_BLUE_DARK
-	var body_color: Color = base_color.lerp(Color.WHITE, clampf(hit_flash, 0.0, 1.0))
-	var outline_color: Color = dark_color.lerp(Color.WHITE, clampf(hit_flash * 0.8, 0.0, 1.0))
 	var dir: float = 1.0 if facing_x >= 0.0 else -1.0
 	var r: float = def.radius
-	var p: Vector2 = pos + Vector2(0.0, bob_offset)
 
-	# Commander buff aura ring
+	# Commander golden aura ring
 	if show_aura and def.aura_radius > 0.0:
-		canvas.draw_circle(pos, def.aura_radius, Color(UITheme.ACCENT_GOLD.r, UITheme.ACCENT_GOLD.g, UITheme.ACCENT_GOLD.b, 0.08))
-		canvas.draw_arc(pos, def.aura_radius, 0.0, TAU, 36, Color(UITheme.ACCENT_GOLD.r, UITheme.ACCENT_GOLD.g, UITheme.ACCENT_GOLD.b, 0.32), 2.0)
+		canvas.draw_circle(pos, def.aura_radius, Color(UITheme.ACCENT_GOLD.r, UITheme.ACCENT_GOLD.g, UITheme.ACCENT_GOLD.b, 0.07))
+		canvas.draw_arc(pos, def.aura_radius, 0.0, TAU, 36, Color(UITheme.ACCENT_GOLD.r, UITheme.ACCENT_GOLD.g, UITheme.ACCENT_GOLD.b, 0.34), 2.0)
 
-	# Ground shadow & team foot ring
-	canvas.draw_circle(pos + Vector2(0.0, r * 0.55), r * 0.85, Color(0.08, 0.12, 0.20, 0.15))
-	canvas.draw_arc(pos + Vector2(0.0, r * 0.45), r * 0.96, 0.0, TAU, 18, Color(base_color.r, base_color.g, base_color.b, 0.55), 2.2)
+	# Ground contact shadow & crisp team foot ring
+	canvas.draw_circle(pos + Vector2(0.0, r * 0.45), r * 0.92, Color(0.08, 0.12, 0.20, 0.16))
+	canvas.draw_arc(pos + Vector2(0.0, r * 0.38), r * 1.02, 0.0, TAU, 18, Color(base_color.r, base_color.g, base_color.b, 0.56), 2.0)
 
-	# Class-specific back accessories (banner / quiver)
-	match def.unit_type:
-		UnitDefinition.UnitType.COMMANDER:
-			var pole_top: Vector2 = p + Vector2(-dir * r * 0.55, -r * 2.1)
-			canvas.draw_line(p + Vector2(-dir * r * 0.55, r * 0.3), pole_top, Color(0.28, 0.20, 0.14, 1.0), 2.5)
-			var pennant: PackedVector2Array = PackedVector2Array([
-				pole_top,
-				pole_top + Vector2(-dir * r * 1.15, r * 0.35),
-				pole_top + Vector2(0.0, r * 0.80),
-			])
-			canvas.draw_colored_polygon(pennant, base_color)
-			canvas.draw_polyline(pennant, UITheme.ACCENT_GOLD, 1.5)
-		UnitDefinition.UnitType.ARCHER:
-			canvas.draw_line(p + Vector2(-dir * r * 0.55, -r * 0.7), p + Vector2(-dir * r * 0.85, r * 0.1), Color(0.42, 0.28, 0.16, 1.0), 3.0)
+	var tex: Texture2D = get_unit_texture(def.id, team)
+	if tex != null:
+		# Visual scale tuned per archetype so Heavy & Commander loom grandly
+		var draw_size: float = r * 4.25
+		if def.unit_type == UnitDefinition.UnitType.HEAVY_WARRIOR or def.unit_type == UnitDefinition.UnitType.COMMANDER:
+			draw_size = r * 4.45
+		elif def.unit_type == UnitDefinition.UnitType.ARCHER:
+			draw_size = r * 4.35
 
-	# Torso & head
-	canvas.draw_circle(p, r * 0.72, body_color)
-	canvas.draw_arc(p, r * 0.72, 0.0, TAU, 16, outline_color, 2.0)
+		# Animation state transforms (Idle / Walk / Attack / Hit)
+		var lunge_x: float = sin(attack_swing * PI) * (r * 0.65) * dir
+		var recoil_x: float = -hit_flash * 4.0 * dir
+		var sx: float = dir * (1.0 + (sin(attack_swing * PI) * 0.08) + (0.04 if not is_moving else 0.0) - hit_flash * 0.06)
+		var sy: float = 1.0 - (sin(attack_swing * PI) * 0.06) + hit_flash * 0.06
+		var rot: float = walk_tilt * dir + sin(attack_swing * PI) * 0.18 * dir - hit_flash * 0.20 * dir
 
-	var head_pos: Vector2 = p + Vector2(0.0, -r * 0.82)
-	var skin: Color = Color(0.98, 0.85, 0.72, 1.0).lerp(Color.WHITE, clampf(hit_flash * 0.6, 0.0, 1.0))
-	canvas.draw_circle(head_pos, r * 0.44, skin)
-	canvas.draw_arc(head_pos, r * 0.44, 0.0, TAU, 12, Color(0.25, 0.22, 0.20, 0.55), 1.3)
+		var feet_pos: Vector2 = pos + Vector2(lunge_x + recoil_x, r * 0.62 + bob_offset)
+		var modulate_col: Color = Color.WHITE.lerp(Color(2.2, 1.85, 1.65, 1.0), clampf(hit_flash, 0.0, 1.0))
 
-	# Helmet / headgear
-	var helm_col: Color = Color(0.32, 0.36, 0.44, 1.0)
-	match def.unit_type:
-		UnitDefinition.UnitType.ARCHER:
-			helm_col = Color(0.18, 0.46, 0.30, 1.0)
-			canvas.draw_arc(head_pos, r * 0.46, PI * 1.05, PI * 1.95, 10, helm_col, 3.8)
-		UnitDefinition.UnitType.HEAVY_WARRIOR:
-			helm_col = Color(0.24, 0.26, 0.34, 1.0)
-			canvas.draw_arc(head_pos, r * 0.48, PI, TAU, 10, helm_col, 4.6)
-			# Small horns
-			canvas.draw_line(head_pos + Vector2(-r * 0.42, -r * 0.15), head_pos + Vector2(-r * 0.68, -r * 0.55), Color(0.92, 0.88, 0.76, 1.0), 2.4)
-			canvas.draw_line(head_pos + Vector2(r * 0.42, -r * 0.15), head_pos + Vector2(r * 0.68, -r * 0.55), Color(0.92, 0.88, 0.76, 1.0), 2.4)
-		UnitDefinition.UnitType.COMMANDER:
-			canvas.draw_arc(head_pos, r * 0.46, PI * 1.08, PI * 1.92, 10, UITheme.ACCENT_GOLD, 4.2)
-		_:
-			canvas.draw_arc(head_pos, r * 0.46, PI * 1.05, PI * 1.95, 10, helm_col, 3.4)
+		canvas.draw_set_transform(feet_pos, rot, Vector2(sx, sy))
+		var dst: Rect2 = Rect2(-draw_size * 0.5, -draw_size * 0.94, draw_size, draw_size)
+		canvas.draw_texture_rect(tex, dst, false, modulate_col)
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Weapon & shield silhouette (with attack lunge/swing)
-	var thrust: float = sin(attack_swing * PI) * (r * 0.65)
-	match def.unit_type:
-		UnitDefinition.UnitType.INFANTRY:
-			var hilt: Vector2 = p + Vector2(dir * (r * 0.55 + thrust), -r * 0.1)
-			var tip: Vector2 = hilt + Vector2(dir * r * 1.05, -r * 0.75)
-			canvas.draw_line(hilt, tip, Color(0.84, 0.88, 0.94, 1.0), 3.0)
-			canvas.draw_circle(p + Vector2(dir * r * 0.42, r * 0.22), r * 0.36, dark_color)
-		UnitDefinition.UnitType.ARCHER:
-			var bow_c: Vector2 = p + Vector2(dir * (r * 0.72), -r * 0.15)
-			var start_a: float = -PI * 0.42 if dir > 0.0 else PI * 0.58
-			var end_a: float = PI * 0.42 if dir > 0.0 else PI * 1.42
-			canvas.draw_arc(bow_c, r * 0.68, start_a, end_a, 10, Color(0.52, 0.31, 0.14, 1.0), 2.6)
-			canvas.draw_line(bow_c + Vector2(0.0, -r * 0.65), bow_c + Vector2(0.0, r * 0.65), Color(0.25, 0.25, 0.28, 0.8), 1.0)
-		UnitDefinition.UnitType.SPEARMAN:
-			var back: Vector2 = p + Vector2(-dir * r * 0.65, r * 0.25)
-			var spear_tip: Vector2 = p + Vector2(dir * (r * 2.05 + thrust), -r * 0.25)
-			canvas.draw_line(back, spear_tip, Color(0.46, 0.32, 0.18, 1.0), 2.5)
-			canvas.draw_line(spear_tip - Vector2(dir * 6.0, 0.0), spear_tip, Color(0.86, 0.90, 0.96, 1.0), 4.0)
-		UnitDefinition.UnitType.SHIELD_BEARER:
-			var sx: float = p.x + dir * (r * 0.72 + thrust * 0.35)
-			var shield_rect: Rect2 = Rect2(sx - 4.0, p.y - r * 0.85, 8.0, r * 1.55)
-			canvas.draw_rect(shield_rect, dark_color, true)
-			canvas.draw_rect(shield_rect, UITheme.ACCENT_GOLD, false, 1.5)
-		UnitDefinition.UnitType.HEAVY_WARRIOR:
-			var handle: Vector2 = p + Vector2(dir * (r * 0.45 + thrust), -r * 0.1)
-			var head_m: Vector2 = handle + Vector2(dir * r * 0.95, -r * 0.65)
-			canvas.draw_line(handle, head_m, Color(0.38, 0.26, 0.16, 1.0), 3.6)
-			canvas.draw_rect(Rect2(head_m - Vector2(6.0, 5.0), Vector2(12.0, 10.0)), Color(0.30, 0.33, 0.40, 1.0), true)
-		UnitDefinition.UnitType.COMMANDER:
-			var chilt: Vector2 = p + Vector2(dir * (r * 0.58 + thrust), -r * 0.08)
-			var ctip: Vector2 = chilt + Vector2(dir * r * 1.25, -r * 0.85)
-			canvas.draw_line(chilt, ctip, UITheme.ACCENT_GOLD, 3.2)
+		# Gleaming melee attack slash arc during Attack state
+		if attack_swing > 0.15 and def.attack_style == UnitDefinition.AttackStyle.MELEE:
+			var slash_alpha: float = sin(attack_swing * PI) * 0.85
+			var slash_c: Vector2 = pos + Vector2(dir * r * 1.1, -r * 0.55)
+			var a0: float = -0.95 if dir > 0.0 else (PI - 0.95)
+			var a1: float = 0.85 if dir > 0.0 else (PI + 0.85)
+			canvas.draw_arc(slash_c, r * 1.25, a0, a1, 10, Color(1.0, 1.0, 1.0, slash_alpha), 3.4)
+			canvas.draw_arc(slash_c, r * 1.12, a0, a1, 10, Color(base_color.r, base_color.g, base_color.b, slash_alpha * 0.7), 2.2)
+	else:
+		# Minimal fallback dot if sprite texture missing
+		canvas.draw_circle(pos + Vector2(0.0, bob_offset), r * 0.8, base_color)
 
 	# Compact health bar (shown when damaged in combat)
 	if show_hp_bar and hp_ratio < 0.995:
-		var bar_w: float = r * 2.1
+		var bar_w: float = r * 2.2
 		var bar_h: float = 4.5
 		var bx: float = pos.x - bar_w * 0.5
-		var by: float = pos.y - r * 2.05
-		canvas.draw_rect(Rect2(bx, by, bar_w, bar_h), Color(0.10, 0.12, 0.16, 0.65), true)
-		var fill_col: Color = Color(0.22, 0.78, 0.38, 1.0) if hp_ratio > 0.45 else Color(0.95, 0.32, 0.25, 1.0)
+		var by: float = pos.y - r * 3.15
+		canvas.draw_rect(Rect2(bx, by, bar_w, bar_h), Color(0.10, 0.12, 0.16, 0.70), true)
+		var fill_col: Color = Color(0.22, 0.82, 0.36, 1.0) if hp_ratio > 0.45 else Color(0.96, 0.30, 0.24, 1.0)
 		canvas.draw_rect(Rect2(bx + 1.0, by + 1.0, maxf(0.0, (bar_w - 2.0) * clampf(hp_ratio, 0.0, 1.0)), bar_h - 2.0), fill_col, true)
+
+
+## Renders a defeated unit lying fallen on the ground (Die animation state).
+static func draw_fallen_unit(
+	canvas: CanvasItem,
+	pos: Vector2,
+	def: UnitDefinition,
+	team: int,
+	facing_x: float,
+	alpha: float
+) -> void:
+	if def == null or alpha <= 0.02:
+		return
+	var tex: Texture2D = get_unit_texture(def.id, team)
+	var dir: float = 1.0 if facing_x >= 0.0 else -1.0
+	if tex != null:
+		var draw_size: float = def.radius * 4.0
+		var fall_progress: float = clampf((0.72 - alpha) / 0.35, 0.0, 1.0)
+		var fall_angle: float = lerpf(0.0, -PI * 0.48 * dir, fall_progress)
+		canvas.draw_set_transform(pos + Vector2(0.0, def.radius * 0.65), fall_angle, Vector2(dir, 1.0))
+		var dst: Rect2 = Rect2(-draw_size * 0.5, -draw_size * 0.94, draw_size, draw_size)
+		canvas.draw_texture_rect(tex, dst, false, Color(0.85, 0.85, 0.85, alpha))
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var col: Color = GameState.get_team_color(team as GameState.Team)
+		canvas.draw_circle(pos, def.radius * 0.72, Color(col.r, col.g, col.b, alpha * 0.4))
