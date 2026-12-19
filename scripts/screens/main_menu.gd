@@ -552,40 +552,40 @@ func _build_info_modal() -> void:
 	_modal_layer.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(480, 0)
-	card.add_theme_stylebox_override("panel", _pill_style(Color(0.98, 0.96, 0.92, 1.0), Color(0.12, 0.13, 0.17, 1.0), 24, 4, 14))
+	card.custom_minimum_size = Vector2(520, 0)
+	card.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 24, 5, 16, 22, 16))
 	center.add_child(card)
 
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
 	card.add_child(col)
 
-	_modal_title = Label.new()
-	_modal_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_modal_title.add_theme_font_size_override("font_size", 26)
-	_modal_title.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
-	col.add_child(_modal_title)
+	var title_rib: PanelContainer = ComicUI.make_ribbon_banner("Local Battle Records", ComicUI.CRIMSON, 320.0, 24)
+	title_rib.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(title_rib)
+	_modal_title = title_rib.get_child(0) as Label
+
+	var body_panel: PanelContainer = PanelContainer.new()
+	body_panel.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT_ROW, Color(0.76, 0.62, 0.40, 1.0), 14, 2, 0, 18, 12))
+	col.add_child(body_panel)
 
 	_modal_body = Label.new()
 	_modal_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_modal_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_modal_body.add_theme_font_size_override("font_size", 15)
-	_modal_body.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
-	col.add_child(_modal_body)
+	_modal_body.add_theme_font_size_override("font_size", 16)
+	_modal_body.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
+	body_panel.add_child(_modal_body)
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)
 
-	_modal_action_btn = Button.new()
+	_modal_action_btn = ComicUI.make_glossy_button("Claim Gift!", ComicUI.GOLD_BORDER, ComicUI.INK, 18, 22, Vector2(180, 48))
 	_modal_action_btn.visible = false
-	UITheme.style_button(_modal_action_btn, UITheme.ACCENT_GOLD, Color(0.1, 0.1, 0.12, 1.0), 16, 14, Vector2(180, 46))
 	row.add_child(_modal_action_btn)
 
-	var close_btn: Button = Button.new()
-	close_btn.text = "Close"
-	UITheme.style_secondary_button(close_btn, 16, 14, Vector2(120, 46))
+	var close_btn: Button = ComicUI.make_glossy_button("Close", ComicUI.GOLD_BORDER, ComicUI.INK, 18, 22, Vector2(160, 48))
 	close_btn.pressed.connect(func() -> void:
 		AudioManager.play_back()
 		_modal_layer.visible = false

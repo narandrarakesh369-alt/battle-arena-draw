@@ -388,33 +388,46 @@ func _draw() -> void:
 	if s.x <= 2.0 or s.y <= 2.0:
 		return
 
-	# Clean bright battlefield paper background
-	draw_rect(Rect2(Vector2.ZERO, s), Color(0.985, 0.990, 0.998, 1.0), true)
+	# Warm sunlit parchment-sand battlefield background matching the comic arena mockup
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.955, 0.892, 0.768, 1.0), true)
+
+	# Subtle warm vignette / stone perimeter arena rim
+	var rim: float = 10.0
+	draw_rect(Rect2(0.0, 0.0, s.x, rim), Color(0.56, 0.54, 0.50, 0.65), true)
+	draw_rect(Rect2(0.0, s.y - rim, s.x, rim), Color(0.50, 0.48, 0.44, 0.70), true)
+	draw_rect(Rect2(0.0, 0.0, rim, s.y), Color(0.54, 0.52, 0.48, 0.65), true)
+	draw_rect(Rect2(s.x - rim, 0.0, rim, s.y), Color(0.54, 0.52, 0.48, 0.65), true)
 
 	# Subtle team zone tinting
-	draw_rect(Rect2(0.0, 0.0, s.x * 0.5, s.y), Color(0.96, 0.30, 0.30, 0.032), true)
-	draw_rect(Rect2(s.x * 0.5, 0.0, s.x * 0.5, s.y), Color(0.18, 0.48, 0.95, 0.032), true)
+	draw_rect(Rect2(rim, rim, s.x * 0.5 - rim, s.y - rim * 2.0), Color(0.95, 0.30, 0.24, 0.045), true)
+	draw_rect(Rect2(s.x * 0.5, rim, s.x * 0.5 - rim, s.y - rim * 2.0), Color(0.18, 0.48, 0.94, 0.045), true)
+
+	# Corner camp banners (Red left, Blue right)
+	draw_circle(Vector2(24.0, 24.0), 10.0, UITheme.ACCENT_RED)
+	draw_circle(Vector2(24.0, 24.0), 5.0, UITheme.ACCENT_GOLD)
+	draw_circle(Vector2(s.x - 24.0, 24.0), 10.0, UITheme.ACCENT_BLUE)
+	draw_circle(Vector2(s.x - 24.0, 24.0), 5.0, Color.WHITE)
 
 	# Tactical grid (optional via Settings)
 	if show_grid:
 		var step: float = 48.0
-		var gcol: Color = Color(0.84, 0.87, 0.92, 0.52)
+		var gcol: Color = Color(0.68, 0.58, 0.44, 0.32)
 		var x: float = step
-		while x < s.x:
-			draw_line(Vector2(x, 0.0), Vector2(x, s.y), gcol, 1.0)
+		while x < s.x - rim:
+			draw_line(Vector2(x, rim), Vector2(x, s.y - rim), gcol, 1.0)
 			x += step
 		var y: float = step
-		while y < s.y:
-			draw_line(Vector2(0.0, y), Vector2(s.x, y), gcol, 1.0)
+		while y < s.y - rim:
+			draw_line(Vector2(rim, y), Vector2(s.x - rim, y), gcol, 1.0)
 			y += step
 
 	# Center divider line
 	var cx: float = s.x * 0.5
-	var divider_alpha: float = 0.88 if ArmyUnitSpawner.is_divider_enforced(GameState.current_mode, GameState.rules) else 0.35
-	var div_col: Color = Color(0.62, 0.68, 0.78, divider_alpha)
-	var dy: float = 12.0
-	while dy < s.y - 12.0:
-		draw_line(Vector2(cx, dy), Vector2(cx, minf(dy + 14.0, s.y - 12.0)), div_col, 3.0)
+	var divider_alpha: float = 0.88 if ArmyUnitSpawner.is_divider_enforced(GameState.current_mode, GameState.rules) else 0.38
+	var div_col: Color = Color(0.32, 0.26, 0.20, divider_alpha)
+	var dy: float = 16.0
+	while dy < s.y - 16.0:
+		draw_line(Vector2(cx, dy), Vector2(cx, minf(dy + 14.0, s.y - 16.0)), div_col, 3.0)
 		dy += 26.0
 
 	# Active stroke painted trail preview

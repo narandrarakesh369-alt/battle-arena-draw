@@ -1,7 +1,7 @@
 extends Control
-## Complete Army Drawing & Editor Screen (Phases 3 & 4).
-## Connects freehand touch drawing, undo/redo, eraser, clear team, brush size,
-## unit selection, formation preview, save/load slots, and shareable text codes.
+## Gold-framed parchment Army Drawing & Editor Screen matching the comic arena mockup.
+## Features warm sandy walled canvas, Undo/Redo, Eraser, Clear Team, Brush Size slider,
+## chibi warrior portrait cards with labels & costs, Save/Load slots, and BAD1: share codes.
 
 var _canvas: BattlefieldCanvas
 var _red_count_lbl: Label
@@ -25,19 +25,19 @@ var _slots_box: VBoxContainer
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(BattlefieldBackdrop.new())
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ComicUI.add_valley_backdrop(self, 0.06)
 
 	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	add_child(margin)
 
 	var root_col: VBoxContainer = VBoxContainer.new()
-	root_col.add_theme_constant_override("separation", 8)
+	root_col.add_theme_constant_override("separation", 6)
 	margin.add_child(root_col)
 
 	root_col.add_child(_build_top_toolbar())
@@ -46,9 +46,7 @@ func _ready() -> void:
 	_build_toast_banner()
 	_build_save_modal()
 
-	# Load existing draft or appropriate mode starter units
-	var initial: Array[Dictionary] = _resolve_initial_units()
-	_canvas.load_initial_units(initial)
+	_canvas.load_initial_units(_resolve_initial_units())
 	if GameState.current_mode == GameState.GameMode.CAMPAIGN:
 		GameState.active_team = GameState.Team.RED
 	if not SaveManager.is_unit_unlocked(GameState.selected_unit_id):
@@ -64,6 +62,14 @@ func _process(delta: float) -> void:
 			tw.tween_property(_toast_panel, "modulate:a", 0.0, 0.2)
 
 
+func on_back_requested() -> bool:
+	if _save_modal != null and _save_modal.visible:
+		AudioManager.play_back()
+		_save_modal.visible = false
+		return true
+	return false
+
+
 func _resolve_initial_units() -> Array[Dictionary]:
 	if not GameState.draft_units.is_empty():
 		return GameState.draft_units
@@ -74,100 +80,76 @@ func _resolve_initial_units() -> Array[Dictionary]:
 
 func _build_top_toolbar() -> PanelContainer:
 	var bar: PanelContainer = PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 14, 2, 4))
+	bar.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 16, 3, 5, 10, 6))
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	bar.add_child(row)
 
-	var back_btn: Button = Button.new()
-	back_btn.text = "← Back"
-	UITheme.style_secondary_button(back_btn, 14, 10, Vector2(92, 40))
-	UITheme.attach_tap_feedback(back_btn)
-	back_btn.pressed.connect(func() -> void: SceneRouter.go_back())
+	var back_btn: Button = ComicUI.make_back_button(func() -> void: SceneRouter.go_back())
+	back_btn.custom_minimum_size = Vector2(96, 40)
 	row.add_child(back_btn)
 
-	var mode_lbl: Label = Label.new()
-	if GameState.current_mode == GameState.GameMode.CAMPAIGN:
-		mode_lbl.text = CampaignPresets.get_campaign_stage_name(GameState.campaign_level_index)
-	else:
-		mode_lbl.text = GameState.get_mode_display_name()
-	mode_lbl.add_theme_font_size_override("font_size", 18)
-	mode_lbl.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
-	row.add_child(mode_lbl)
+	var mode_text: String = CampaignPresets.get_campaign_stage_name(GameState.campaign_level_index) if GameState.current_mode == GameState.GameMode.CAMPAIGN else GameState.get_mode_display_name()
+	var mode_rib: PanelContainer = ComicUI.make_ribbon_banner(mode_text, Color(0.76, 0.42, 0.10), 178.0, 17)
+	row.add_child(mode_rib)
 
-	var spacer_l: Control = Control.new()
-	spacer_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer_l)
+	var sp_l: Control = Control.new()
+	sp_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp_l)
 
-	# Live unit count pills
+	# Red / Blue count pills
 	var red_pill: PanelContainer = PanelContainer.new()
-	red_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.99, 0.90, 0.90, 1.0), UITheme.ACCENT_RED, 12, 2, 0))
+	red_pill.add_theme_stylebox_override("panel", ComicUI.make_style(Color(0.84, 0.18, 0.14), ComicUI.INK, 14, 2, 2, 12, 4))
 	_red_count_lbl = Label.new()
 	_red_count_lbl.add_theme_font_size_override("font_size", 14)
-	_red_count_lbl.add_theme_color_override("font_color", UITheme.ACCENT_RED_DARK)
+	_red_count_lbl.add_theme_color_override("font_color", Color.WHITE)
 	red_pill.add_child(_red_count_lbl)
 	row.add_child(red_pill)
 
 	var blue_pill: PanelContainer = PanelContainer.new()
-	blue_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.89, 0.94, 1.0, 1.0), UITheme.ACCENT_BLUE, 12, 2, 0))
+	blue_pill.add_theme_stylebox_override("panel", ComicUI.make_style(Color(0.14, 0.44, 0.88), ComicUI.INK, 14, 2, 2, 12, 4))
 	_blue_count_lbl = Label.new()
 	_blue_count_lbl.add_theme_font_size_override("font_size", 14)
-	_blue_count_lbl.add_theme_color_override("font_color", UITheme.ACCENT_BLUE_DARK)
+	_blue_count_lbl.add_theme_color_override("font_color", Color.WHITE)
 	blue_pill.add_child(_blue_count_lbl)
 	row.add_child(blue_pill)
 
-	var spacer_r: Control = Control.new()
-	spacer_r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer_r)
+	var sp_r: Control = Control.new()
+	sp_r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp_r)
 
-	_undo_btn = Button.new()
-	_undo_btn.text = "Undo"
-	UITheme.style_secondary_button(_undo_btn, 14, 10, Vector2(78, 40))
-	UITheme.attach_tap_feedback(_undo_btn)
+	_undo_btn = ComicUI.make_glossy_button("↩ Undo", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 12, Vector2(82, 40))
 	_undo_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_canvas.undo()
 	)
 	row.add_child(_undo_btn)
 
-	_redo_btn = Button.new()
-	_redo_btn.text = "Redo"
-	UITheme.style_secondary_button(_redo_btn, 14, 10, Vector2(78, 40))
-	UITheme.attach_tap_feedback(_redo_btn)
+	_redo_btn = ComicUI.make_glossy_button("↪ Redo", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 12, Vector2(82, 40))
 	_redo_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_canvas.redo()
 	)
 	row.add_child(_redo_btn)
 
-	var clear_btn: Button = Button.new()
-	clear_btn.text = "Clear Team"
-	UITheme.style_secondary_button(clear_btn, 14, 10, Vector2(106, 40))
-	UITheme.attach_tap_feedback(clear_btn)
+	var clear_btn: Button = ComicUI.make_glossy_button("Clear Team", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 12, Vector2(102, 40))
 	clear_btn.pressed.connect(func() -> void:
 		AudioManager.play_back()
 		_canvas.clear_team(GameState.active_team)
 	)
 	row.add_child(clear_btn)
 
-	var save_btn: Button = Button.new()
-	save_btn.text = "Save / Load"
-	UITheme.style_secondary_button(save_btn, 14, 10, Vector2(114, 40))
-	UITheme.attach_tap_feedback(save_btn)
+	var save_btn: Button = ComicUI.make_glossy_button("Save / Load", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 12, Vector2(108, 40))
 	save_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_open_save_modal()
 	)
 	row.add_child(save_btn)
 
-	var start_btn: Button = Button.new()
-	start_btn.text = "START ▶"
-	UITheme.style_button(start_btn, UITheme.ACCENT_GREEN, Color.WHITE, 16, 12, Vector2(126, 42))
-	UITheme.attach_tap_feedback(start_btn)
+	var start_btn: Button = ComicUI.make_glossy_button("START ▶", Color(0.16, 0.68, 0.20), Color.WHITE, 17, 14, Vector2(128, 42))
 	start_btn.pressed.connect(_on_start_battle_pressed)
 	row.add_child(start_btn)
-
 	return bar
 
 
@@ -176,10 +158,10 @@ func _build_middle_area() -> HBoxContainer:
 	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hbox.add_theme_constant_override("separation", 10)
 
-	# Left compact vertical tool strip (easy thumb access in landscape)
+	# Left parchment tool panel
 	var tool_panel: PanelContainer = PanelContainer.new()
-	tool_panel.custom_minimum_size = Vector2(138, 0)
-	tool_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 16, 2, 6))
+	tool_panel.custom_minimum_size = Vector2(142, 0)
+	tool_panel.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 18, 3, 5, 10, 10))
 	hbox.add_child(tool_panel)
 
 	var tcol: VBoxContainer = VBoxContainer.new()
@@ -189,13 +171,11 @@ func _build_middle_area() -> HBoxContainer:
 	var team_hdr: Label = Label.new()
 	team_hdr.text = "TEAM"
 	team_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	team_hdr.add_theme_font_size_override("font_size", 11)
-	team_hdr.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
+	team_hdr.add_theme_font_size_override("font_size", 12)
+	team_hdr.add_theme_color_override("font_color", ComicUI.BROWN_SUB)
 	tcol.add_child(team_hdr)
 
-	_red_btn = Button.new()
-	_red_btn.text = "RED (Left)"
-	UITheme.attach_tap_feedback(_red_btn)
+	_red_btn = ComicUI.make_glossy_button("RED (Left)", Color(0.84, 0.18, 0.14), Color.WHITE, 13, 12, Vector2(0, 42))
 	_red_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		GameState.active_team = GameState.Team.RED
@@ -204,10 +184,8 @@ func _build_middle_area() -> HBoxContainer:
 	)
 	tcol.add_child(_red_btn)
 
-	_blue_btn = Button.new()
-	_blue_btn.text = "BLUE (Right)"
+	_blue_btn = ComicUI.make_glossy_button("BLUE (Right)", Color(0.14, 0.44, 0.88), Color.WHITE, 13, 12, Vector2(0, 42))
 	_blue_btn.disabled = GameState.current_mode == GameState.GameMode.CAMPAIGN
-	UITheme.attach_tap_feedback(_blue_btn)
 	_blue_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		GameState.active_team = GameState.Team.BLUE
@@ -216,19 +194,19 @@ func _build_middle_area() -> HBoxContainer:
 	)
 	tcol.add_child(_blue_btn)
 
-	var sep1: HSeparator = HSeparator.new()
+	var sep1: ColorRect = ColorRect.new()
+	sep1.color = Color(0.76, 0.66, 0.48, 0.6)
+	sep1.custom_minimum_size = Vector2(0, 2)
 	tcol.add_child(sep1)
 
 	var tool_hdr: Label = Label.new()
 	tool_hdr.text = "TOOL"
 	tool_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tool_hdr.add_theme_font_size_override("font_size", 11)
-	tool_hdr.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
+	tool_hdr.add_theme_font_size_override("font_size", 12)
+	tool_hdr.add_theme_color_override("font_color", ComicUI.BROWN_SUB)
 	tcol.add_child(tool_hdr)
 
-	_brush_btn = Button.new()
-	_brush_btn.text = "Brush"
-	UITheme.attach_tap_feedback(_brush_btn)
+	_brush_btn = ComicUI.make_glossy_button("Brush", Color(0.82, 0.44, 0.08), Color.WHITE, 13, 12, Vector2(0, 40))
 	_brush_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_canvas.set_tool_mode(BattlefieldCanvas.ToolMode.BRUSH)
@@ -236,9 +214,7 @@ func _build_middle_area() -> HBoxContainer:
 	)
 	tcol.add_child(_brush_btn)
 
-	_eraser_btn = Button.new()
-	_eraser_btn.text = "Eraser"
-	UITheme.attach_tap_feedback(_eraser_btn)
+	_eraser_btn = ComicUI.make_glossy_button("Eraser", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 12, Vector2(0, 40))
 	_eraser_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_canvas.set_tool_mode(BattlefieldCanvas.ToolMode.ERASER)
@@ -246,13 +222,10 @@ func _build_middle_area() -> HBoxContainer:
 	)
 	tcol.add_child(_eraser_btn)
 
-	var sep2: HSeparator = HSeparator.new()
-	tcol.add_child(sep2)
-
 	_brush_size_lbl = Label.new()
 	_brush_size_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_brush_size_lbl.add_theme_font_size_override("font_size", 12)
-	_brush_size_lbl.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
+	_brush_size_lbl.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
 	tcol.add_child(_brush_size_lbl)
 
 	_brush_slider = HSlider.new()
@@ -270,10 +243,7 @@ func _build_middle_area() -> HBoxContainer:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tcol.add_child(spacer)
 
-	var demo_btn: Button = Button.new()
-	demo_btn.text = "Demo Setup"
-	UITheme.style_secondary_button(demo_btn, 12, 10, Vector2(0, 36))
-	UITheme.attach_tap_feedback(demo_btn)
+	var demo_btn: Button = ComicUI.make_glossy_button("Demo Setup", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 12, Vector2(0, 38))
 	demo_btn.pressed.connect(func() -> void:
 		AudioManager.play_confirm()
 		if GameState.current_mode == GameState.GameMode.CAMPAIGN:
@@ -288,16 +258,11 @@ func _build_middle_area() -> HBoxContainer:
 	)
 	tcol.add_child(demo_btn)
 
-	# Main framed battlefield drawing canvas
+	# Gold-framed sandy battlefield canvas
 	var canvas_frame: PanelContainer = PanelContainer.new()
 	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var frame_style: StyleBoxFlat = UITheme.make_panel_style(Color.WHITE, UITheme.BORDER_LIGHT, 18, 2, 8)
-	frame_style.content_margin_left = 4
-	frame_style.content_margin_right = 4
-	frame_style.content_margin_top = 4
-	frame_style.content_margin_bottom = 4
-	canvas_frame.add_theme_stylebox_override("panel", frame_style)
+	canvas_frame.add_theme_stylebox_override("panel", ComicUI.make_style(Color(0.55, 0.48, 0.38, 1.0), ComicUI.GOLD_BORDER, 18, 4, 8, 4, 4))
 	hbox.add_child(canvas_frame)
 
 	_canvas = BattlefieldCanvas.new()
@@ -306,16 +271,12 @@ func _build_middle_area() -> HBoxContainer:
 	_canvas.state_changed.connect(_refresh_ui)
 	_canvas.feedback_message.connect(_show_toast)
 	canvas_frame.add_child(_canvas)
-
 	return hbox
 
 
 func _build_bottom_palette() -> PanelContainer:
 	var bar: PanelContainer = PanelContainer.new()
-	var bar_style: StyleBoxFlat = UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 14, 2, 5)
-	bar_style.content_margin_top = 8
-	bar_style.content_margin_bottom = 8
-	bar.add_theme_stylebox_override("panel", bar_style)
+	bar.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 16, 3, 5, 10, 6))
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -325,7 +286,7 @@ func _build_bottom_palette() -> PanelContainer:
 	_unit_buttons.clear()
 	for def in UnitCatalog.get_all():
 		var portrait: UnitPortrait = UnitPortrait.new()
-		portrait.custom_minimum_size = Vector2(96, 74)
+		portrait.custom_minimum_size = Vector2(102, 74)
 		portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		portrait.setup(def, int(GameState.active_team), true, true)
 		portrait.clicked.connect(func() -> void:
@@ -341,16 +302,12 @@ func _build_bottom_palette() -> PanelContainer:
 		row.add_child(portrait)
 		_unit_buttons[def.id] = portrait
 
-	var col_btn: Button = Button.new()
-	col_btn.text = "Units"
-	UITheme.style_button(col_btn, UITheme.ACCENT_DARK, Color.WHITE, 13, 12, Vector2(82, 66))
-	UITheme.attach_tap_feedback(col_btn)
+	var col_btn: Button = ComicUI.make_glossy_button("Units", ComicUI.NAVY_DARK, Color.WHITE, 14, 14, Vector2(88, 74))
 	col_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		SceneRouter.go_to(SceneRouter.Screen.UNIT_COLLECTION)
 	)
 	row.add_child(col_btn)
-
 	return bar
 
 
@@ -358,14 +315,13 @@ func _build_toast_banner() -> void:
 	_toast_panel = PanelContainer.new()
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.modulate.a = 0.0
-	_toast_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.ACCENT_DARK, UITheme.ACCENT_DARK, 16, 0, 6))
+	_toast_panel.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.NAVY_DARK, ComicUI.GOLD_BORDER, 16, 2, 6, 16, 8))
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast_panel.offset_left = -210.0
 	_toast_panel.offset_right = 210.0
-	_toast_panel.offset_top = 66.0
+	_toast_panel.offset_top = 64.0
 	_toast_panel.offset_bottom = 104.0
 	_toast_panel.custom_minimum_size = Vector2(420, 0)
-
 	_toast_lbl = Label.new()
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_lbl.add_theme_font_size_override("font_size", 14)
@@ -376,55 +332,45 @@ func _build_toast_banner() -> void:
 
 func _build_save_modal() -> void:
 	_save_modal = ColorRect.new()
-	_save_modal.color = Color(0.08, 0.12, 0.20, 0.48)
-	_save_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_save_modal.color = Color(0.08, 0.12, 0.20, 0.52)
+	_save_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_save_modal.visible = false
 	add_child(_save_modal)
 
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_save_modal.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.custom_minimum_size = Vector2(620, 420)
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 20, 2, 16))
+	card.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 22, 4, 14, 18, 14))
 	center.add_child(card)
 
 	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 10)
 	card.add_child(col)
 
 	var hdr: HBoxContainer = HBoxContainer.new()
 	col.add_child(hdr)
-	var title: Label = Label.new()
-	title.text = "Save, Load & Share Formations"
+	var title: Label = ComicUI.outlined_label("Save, Load & Share Formations", 22, Color(1.0, 0.88, 0.24), 4)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hdr.add_child(title)
-
-	var close_btn: Button = Button.new()
-	close_btn.text = "Close"
-	UITheme.style_secondary_button(close_btn, 14, 10, Vector2(88, 38))
+	var close_btn: Button = ComicUI.make_glossy_button("Close", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 14, 12, Vector2(88, 38))
 	close_btn.pressed.connect(func() -> void:
 		AudioManager.play_back()
 		_save_modal.visible = false
 	)
 	hdr.add_child(close_btn)
 
-	# Save named slot row
 	var save_row: HBoxContainer = HBoxContainer.new()
 	save_row.add_theme_constant_override("separation", 8)
 	col.add_child(save_row)
-
 	_save_name_edit = LineEdit.new()
 	_save_name_edit.placeholder_text = "Formation name (e.g. Shield Wall)"
 	_save_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_row.add_child(_save_name_edit)
-
-	var do_save_btn: Button = Button.new()
-	do_save_btn.text = "Save Slot"
-	UITheme.style_button(do_save_btn, UITheme.ACCENT_BLUE, Color.WHITE, 14, 10, Vector2(118, 40))
+	var do_save_btn: Button = ComicUI.make_glossy_button("Save Slot", Color(0.14, 0.48, 0.90), Color.WHITE, 14, 12, Vector2(118, 40))
 	do_save_btn.pressed.connect(func() -> void:
 		var slot: String = _save_name_edit.text.strip_edges()
 		if slot.is_empty():
@@ -440,7 +386,6 @@ func _build_save_modal() -> void:
 	)
 	save_row.add_child(do_save_btn)
 
-	# Saved slots list
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(scroll)
@@ -449,25 +394,20 @@ func _build_save_modal() -> void:
 	_slots_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(_slots_box)
 
-	# Share code row
 	var code_lbl: Label = Label.new()
 	code_lbl.text = "Shareable Formation Code (BAD1:...)"
 	code_lbl.add_theme_font_size_override("font_size", 13)
-	code_lbl.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
+	code_lbl.add_theme_color_override("font_color", ComicUI.BROWN_SUB)
 	col.add_child(code_lbl)
 
 	var code_row: HBoxContainer = HBoxContainer.new()
 	code_row.add_theme_constant_override("separation", 8)
 	col.add_child(code_row)
-
 	_code_edit = LineEdit.new()
 	_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_edit.placeholder_text = "Paste BAD1:... code here"
 	code_row.add_child(_code_edit)
-
-	var copy_btn: Button = Button.new()
-	copy_btn.text = "Copy Code"
-	UITheme.style_secondary_button(copy_btn, 13, 10, Vector2(102, 38))
+	var copy_btn: Button = ComicUI.make_glossy_button("Copy", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 10, Vector2(78, 38))
 	copy_btn.pressed.connect(func() -> void:
 		var code: String = FormationCodec.encode_units(_canvas.get_units())
 		_code_edit.text = code
@@ -476,10 +416,7 @@ func _build_save_modal() -> void:
 		_show_toast("Formation code copied!")
 	)
 	code_row.add_child(copy_btn)
-
-	var import_btn: Button = Button.new()
-	import_btn.text = "Import"
-	UITheme.style_button(import_btn, UITheme.ACCENT_GREEN, Color.WHITE, 13, 10, Vector2(92, 38))
+	var import_btn: Button = ComicUI.make_glossy_button("Import", Color(0.16, 0.68, 0.20), Color.WHITE, 13, 10, Vector2(92, 38))
 	import_btn.pressed.connect(func() -> void:
 		var decoded: Array[Dictionary] = FormationCodec.decode_units(_code_edit.text)
 		if decoded.is_empty():
@@ -492,23 +429,13 @@ func _build_save_modal() -> void:
 	)
 	code_row.add_child(import_btn)
 
-	var clear_all_btn: Button = Button.new()
-	clear_all_btn.text = "Clear Both Teams"
-	UITheme.style_secondary_button(clear_all_btn, 13, 10, Vector2(0, 38))
+	var clear_all_btn: Button = ComicUI.make_glossy_button("Clear Both Teams", Color(0.84, 0.16, 0.14), Color.WHITE, 13, 12, Vector2(0, 38))
 	clear_all_btn.pressed.connect(func() -> void:
 		_canvas.clear_all()
 		_save_modal.visible = false
 		AudioManager.play_back()
 	)
 	col.add_child(clear_all_btn)
-
-
-func on_back_requested() -> bool:
-	if _save_modal != null and _save_modal.visible:
-		AudioManager.play_back()
-		_save_modal.visible = false
-		return true
-	return false
 
 
 func _open_save_modal() -> void:
@@ -525,7 +452,7 @@ func _refresh_saved_slots() -> void:
 		var empty: Label = Label.new()
 		empty.text = "No saved formations yet."
 		empty.add_theme_font_size_override("font_size", 14)
-		empty.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
+		empty.add_theme_color_override("font_color", ComicUI.BROWN_SUB)
 		_slots_box.add_child(empty)
 		return
 	for slot_name in formations.keys():
@@ -536,12 +463,9 @@ func _refresh_saved_slots() -> void:
 		lbl.text = String(slot_name)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.add_theme_font_size_override("font_size", 15)
-		lbl.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
+		lbl.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
 		row.add_child(lbl)
-
-		var load_btn: Button = Button.new()
-		load_btn.text = "Load"
-		UITheme.style_button(load_btn, UITheme.ACCENT_BLUE, Color.WHITE, 13, 8, Vector2(74, 34))
+		var load_btn: Button = ComicUI.make_glossy_button("Load", Color(0.14, 0.48, 0.90), Color.WHITE, 13, 10, Vector2(74, 34))
 		load_btn.pressed.connect(func() -> void:
 			var decoded: Array[Dictionary] = FormationCodec.decode_units(String(entry.get("code", "")))
 			if not decoded.is_empty():
@@ -551,10 +475,7 @@ func _refresh_saved_slots() -> void:
 				_show_toast("Loaded '%s'!" % String(slot_name))
 		)
 		row.add_child(load_btn)
-
-		var del_btn: Button = Button.new()
-		del_btn.text = "Delete"
-		UITheme.style_secondary_button(del_btn, 13, 8, Vector2(74, 34))
+		var del_btn: Button = ComicUI.make_glossy_button("Delete", ComicUI.PARCHMENT_DARK, ComicUI.BROWN_TEXT, 13, 10, Vector2(74, 34))
 		del_btn.pressed.connect(func() -> void:
 			SaveManager.delete_formation(String(slot_name))
 			_refresh_saved_slots()
@@ -565,9 +486,7 @@ func _refresh_saved_slots() -> void:
 
 
 func _on_start_battle_pressed() -> void:
-	var red_c: int = _canvas.count_team(GameState.Team.RED)
-	var blue_c: int = _canvas.count_team(GameState.Team.BLUE)
-	if red_c == 0 or blue_c == 0:
+	if _canvas.count_team(GameState.Team.RED) == 0 or _canvas.count_team(GameState.Team.BLUE) == 0:
 		AudioManager.play_back()
 		_show_toast("Place at least 1 unit on BOTH Red and Blue teams!")
 		return
@@ -593,20 +512,20 @@ func _refresh_ui() -> void:
 	_brush_size_lbl.text = "Size: %d px" % int(_canvas.brush_size)
 
 	var is_red: bool = GameState.active_team == GameState.Team.RED
-	if is_red:
-		UITheme.style_button(_red_btn, UITheme.ACCENT_RED, Color.WHITE, 13, 10, Vector2(0, 42))
-		UITheme.style_secondary_button(_blue_btn, 13, 10, Vector2(0, 42))
-	else:
-		UITheme.style_secondary_button(_red_btn, 13, 10, Vector2(0, 42))
-		UITheme.style_button(_blue_btn, UITheme.ACCENT_BLUE, Color.WHITE, 13, 10, Vector2(0, 42))
+	var r_bg: Color = Color(0.84, 0.18, 0.14) if is_red else ComicUI.PARCHMENT_DARK
+	var b_bg: Color = Color(0.14, 0.44, 0.88) if not is_red else ComicUI.PARCHMENT_DARK
+	_red_btn.add_theme_stylebox_override("normal", ComicUI.make_style(r_bg, ComicUI.GOLD_BORDER if is_red else ComicUI.INK, 12, 3 if is_red else 2, 2, 10, 6))
+	_red_btn.add_theme_color_override("font_color", Color.WHITE if is_red else ComicUI.BROWN_TEXT)
+	_blue_btn.add_theme_stylebox_override("normal", ComicUI.make_style(b_bg, ComicUI.GOLD_BORDER if not is_red else ComicUI.INK, 12, 3 if not is_red else 2, 2, 10, 6))
+	_blue_btn.add_theme_color_override("font_color", Color.WHITE if not is_red else ComicUI.BROWN_TEXT)
 
 	var is_brush: bool = _canvas.tool_mode == BattlefieldCanvas.ToolMode.BRUSH
-	if is_brush:
-		UITheme.style_button(_brush_btn, UITheme.ACCENT_DARK, Color.WHITE, 13, 10, Vector2(0, 40))
-		UITheme.style_secondary_button(_eraser_btn, 13, 10, Vector2(0, 40))
-	else:
-		UITheme.style_secondary_button(_brush_btn, 13, 10, Vector2(0, 40))
-		UITheme.style_button(_eraser_btn, UITheme.ACCENT_DARK, Color.WHITE, 13, 10, Vector2(0, 40))
+	var br_bg: Color = Color(0.84, 0.46, 0.08) if is_brush else ComicUI.PARCHMENT_DARK
+	var er_bg: Color = Color(0.46, 0.34, 0.24) if not is_brush else ComicUI.PARCHMENT_DARK
+	_brush_btn.add_theme_stylebox_override("normal", ComicUI.make_style(br_bg, ComicUI.GOLD_BORDER if is_brush else ComicUI.INK, 12, 3 if is_brush else 2, 2, 10, 6))
+	_brush_btn.add_theme_color_override("font_color", Color.WHITE if is_brush else ComicUI.BROWN_TEXT)
+	_eraser_btn.add_theme_stylebox_override("normal", ComicUI.make_style(er_bg, ComicUI.GOLD_BORDER if not is_brush else ComicUI.INK, 12, 3 if not is_brush else 2, 2, 10, 6))
+	_eraser_btn.add_theme_color_override("font_color", Color.WHITE if not is_brush else ComicUI.BROWN_TEXT)
 
 	var active_team_int: int = int(GameState.active_team)
 	for uid in _unit_buttons.keys():

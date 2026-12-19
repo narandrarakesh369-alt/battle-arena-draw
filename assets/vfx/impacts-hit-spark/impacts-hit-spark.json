@@ -1,0 +1,380 @@
+{
+  "frames": {
+    "impacts-hit-spark-000.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-001.png": {
+      "frame": {
+        "x": 136,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 34
+    },
+    "impacts-hit-spark-002.png": {
+      "frame": {
+        "x": 272,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-003.png": {
+      "frame": {
+        "x": 408,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-004.png": {
+      "frame": {
+        "x": 544,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 34
+    },
+    "impacts-hit-spark-005.png": {
+      "frame": {
+        "x": 680,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-006.png": {
+      "frame": {
+        "x": 816,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-007.png": {
+      "frame": {
+        "x": 952,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 34
+    },
+    "impacts-hit-spark-008.png": {
+      "frame": {
+        "x": 0,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-009.png": {
+      "frame": {
+        "x": 136,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-010.png": {
+      "frame": {
+        "x": 272,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 34
+    },
+    "impacts-hit-spark-011.png": {
+      "frame": {
+        "x": 408,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-012.png": {
+      "frame": {
+        "x": 544,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-013.png": {
+      "frame": {
+        "x": 680,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 34
+    },
+    "impacts-hit-spark-014.png": {
+      "frame": {
+        "x": 816,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    },
+    "impacts-hit-spark-015.png": {
+      "frame": {
+        "x": 952,
+        "y": 80,
+        "w": 136,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 136,
+        "h": 80
+      },
+      "sourceSize": {
+        "w": 136,
+        "h": 80
+      },
+      "duration": 33
+    }
+  },
+  "meta": {
+    "app": "SpriteVFX",
+    "image": "impacts-hit-spark.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1088,
+      "h": 160
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "impacts-hit-spark",
+        "from": 0,
+        "to": 15,
+        "direction": "forward"
+      }
+    ],
+    "pixelfx": {
+      "fps": 30,
+      "loop": false,
+      "columns": 8,
+      "pivot": {
+        "x": 44,
+        "y": 64
+      }
+    },
+    "source": "https://github.com/patch-gg/pixelfx",
+    "license": "MIT",
+    "watermark": false,
+    "palette": [
+      "#4a1712",
+      "#c9281f",
+      "#f2561d",
+      "#ff8a2a",
+      "#ffe26b",
+      "#fff3a6",
+      "#ffffff"
+    ],
+    "mirrored": false
+  }
+}

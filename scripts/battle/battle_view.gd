@@ -8,6 +8,12 @@ var simulation: BattleSimulation = null
 var show_grid: bool = true
 var show_health_bars: bool = true
 var _draw_order: Array[BattleUnit] = []
+var _hit_spark_tex: Texture2D = null
+const SPARK_COLS: int = 8
+const SPARK_ROWS: int = 2
+const SPARK_FRAME_COUNT: int = 16
+const SPARK_FRAME_W: float = 136.0
+const SPARK_FRAME_H: float = 80.0
 
 
 func _ready() -> void:
@@ -15,6 +21,8 @@ func _ready() -> void:
 	clip_contents = true
 	show_grid = bool(SaveManager.get_setting("show_grid", true))
 	show_health_bars = bool(SaveManager.get_setting("show_health_bars", true))
+	if ResourceLoader.exists("res://assets/vfx/impacts-hit-spark/impacts-hit-spark.png"):
+		_hit_spark_tex = load("res://assets/vfx/impacts-hit-spark/impacts-hit-spark.png") as Texture2D
 	SaveManager.settings_changed.connect(func() -> void:
 		show_grid = bool(SaveManager.get_setting("show_grid", true))
 		show_health_bars = bool(SaveManager.get_setting("show_health_bars", true))
@@ -26,28 +34,33 @@ func _draw() -> void:
 	if s.x <= 2.0 or s.y <= 2.0:
 		return
 
-	# Clean bright battlefield canvas
-	draw_rect(Rect2(Vector2.ZERO, s), Color(0.985, 0.990, 0.998, 1.0), true)
-	draw_rect(Rect2(0.0, 0.0, s.x * 0.5, s.y), Color(0.96, 0.30, 0.30, 0.025), true)
-	draw_rect(Rect2(s.x * 0.5, 0.0, s.x * 0.5, s.y), Color(0.18, 0.48, 0.95, 0.025), true)
+	# Warm sunlit sandy arena floor matching the Army Editor mockup
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.955, 0.892, 0.768, 1.0), true)
+	var rim: float = 10.0
+	draw_rect(Rect2(0.0, 0.0, s.x, rim), Color(0.56, 0.54, 0.50, 0.65), true)
+	draw_rect(Rect2(0.0, s.y - rim, s.x, rim), Color(0.50, 0.48, 0.44, 0.70), true)
+	draw_rect(Rect2(0.0, 0.0, rim, s.y), Color(0.54, 0.52, 0.48, 0.65), true)
+	draw_rect(Rect2(s.x - rim, 0.0, rim, s.y), Color(0.54, 0.52, 0.48, 0.65), true)
+	draw_rect(Rect2(rim, rim, s.x * 0.5 - rim, s.y - rim * 2.0), Color(0.95, 0.30, 0.24, 0.04), true)
+	draw_rect(Rect2(s.x * 0.5, rim, s.x * 0.5 - rim, s.y - rim * 2.0), Color(0.18, 0.48, 0.94, 0.04), true)
 
 	if show_grid:
 		var step: float = 48.0
-		var gcol: Color = Color(0.84, 0.87, 0.92, 0.45)
+		var gcol: Color = Color(0.68, 0.58, 0.44, 0.28)
 		var x: float = step
-		while x < s.x:
-			draw_line(Vector2(x, 0.0), Vector2(x, s.y), gcol, 1.0)
+		while x < s.x - rim:
+			draw_line(Vector2(x, rim), Vector2(x, s.y - rim), gcol, 1.0)
 			x += step
 		var y: float = step
-		while y < s.y:
-			draw_line(Vector2(0.0, y), Vector2(s.x, y), gcol, 1.0)
+		while y < s.y - rim:
+			draw_line(Vector2(rim, y), Vector2(s.x - rim, y), gcol, 1.0)
 			y += step
 
 	# Soft center divider
 	var cx: float = s.x * 0.5
-	var dy: float = 12.0
-	while dy < s.y - 12.0:
-		draw_line(Vector2(cx, dy), Vector2(cx, minf(dy + 14.0, s.y - 12.0)), Color(0.70, 0.76, 0.85, 0.50), 2.5)
+	var dy: float = 16.0
+	while dy < s.y - 16.0:
+		draw_line(Vector2(cx, dy), Vector2(cx, minf(dy + 14.0, s.y - 16.0)), Color(0.32, 0.26, 0.20, 0.42), 2.5)
 		dy += 26.0
 
 	if simulation == null:
@@ -114,8 +127,18 @@ func _draw() -> void:
 		var base_r: float = float(fx["radius"])
 		var kind: int = int(fx["kind"])
 
-		if kind == 0:  # Hit spark
-			draw_circle(pos, base_r * (0.4 + progress * 0.7), Color(col.r, col.g, col.b, alpha * 0.85))
+		if kind == 0:  # Hit spark (MIT-licensed SpriteVFX 8x2 animated atlas, 16 frames)
+			if _hit_spark_tex != null:
+				var fidx: int = clampi(int(floor(progress * float(SPARK_FRAME_COUNT))), 0, SPARK_FRAME_COUNT - 1)
+				var fc: int = fidx % SPARK_COLS
+				var fr: int = fidx / SPARK_COLS
+				var draw_w: float = base_r * 5.2
+				var draw_h: float = draw_w * (SPARK_FRAME_H / SPARK_FRAME_W)
+				var src: Rect2 = Rect2(float(fc) * SPARK_FRAME_W, float(fr) * SPARK_FRAME_H, SPARK_FRAME_W, SPARK_FRAME_H)
+				var dst: Rect2 = Rect2(pos.x - draw_w * 0.5, pos.y - draw_h * 0.5, draw_w, draw_h)
+				draw_texture_rect_region(_hit_spark_tex, dst, src, Color(1.0, 1.0, 1.0, alpha))
+			else:
+				draw_circle(pos, base_r * (0.4 + progress * 0.7), Color(col.r, col.g, col.b, alpha * 0.85))
 		elif kind == 1:  # Melee slash arc
 			var dir: Vector2 = fx["dir"] as Vector2
 			var ang: float = dir.angle()
