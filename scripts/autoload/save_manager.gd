@@ -20,7 +20,9 @@ func _ready() -> void:
 func _default_save_data() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
-		"coins": 150,
+		"coins": 1000,
+		"gems": 50,
+		"last_daily_claim_day": "",
 		"unlocked_units": ["infantry", "archer", "spearman", "shield_bearer"],
 		"campaign_unlocked_level": 1,
 		"settings": {
@@ -95,6 +97,44 @@ func reset_settings() -> void:
 
 func get_coins() -> int:
 	return int(data.get("coins", 0))
+
+
+func get_gems() -> int:
+	return int(data.get("gems", 50))
+
+
+func add_gems(amount: int) -> void:
+	data["gems"] = maxi(0, get_gems() + amount)
+	save_data()
+	economy_changed.emit(get_coins())
+
+
+func get_player_level() -> int:
+	var battles: int = get_stat("battles_played", 0)
+	return 1 + int(floor(float(battles) / 3.0))
+
+
+func get_player_xp_ratio() -> float:
+	var battles: int = get_stat("battles_played", 0)
+	return float(battles % 3) / 3.0
+
+
+func can_claim_daily_reward() -> bool:
+	var today: String = Time.get_date_string_from_system()
+	return String(data.get("last_daily_claim_day", "")) != today
+
+
+func claim_daily_reward() -> Dictionary:
+	if not can_claim_daily_reward():
+		return {"claimed": false, "coins": 0, "gems": 0}
+	data["last_daily_claim_day"] = Time.get_date_string_from_system()
+	var coin_gift: int = 100
+	var gem_gift: int = 10
+	data["coins"] = get_coins() + coin_gift
+	data["gems"] = get_gems() + gem_gift
+	save_data()
+	economy_changed.emit(get_coins())
+	return {"claimed": true, "coins": coin_gift, "gems": gem_gift}
 
 
 func add_coins(amount: int) -> void:
