@@ -1,85 +1,452 @@
 extends Control
-## Game Mode Selection screen with responsive 2x2 mode cards
-## and an interactive Campaign Stage Picker modal (Stages 1-5).
+## Illustrated Game Mode Selection screen matching the gold-framed comic card mockup.
+## Features cliff-castle backdrop, flanking Red & Blue Commanders, crimson/gold
+## "Choose Game Mode" banner, 2x2 illustrated cards with glossy pill CTAs,
+## Tween entrance animations, and the interactive Campaign Stage Picker modal.
 
 var _stage_modal: Control
 var _stage_list: VBoxContainer
+var _cards: Array[Control] = []
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(BattlefieldBackdrop.new())
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 40)
-	margin.add_theme_constant_override("margin_right", 40)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	add_child(margin)
+	_build_backdrop()
+	_build_flanking_commanders()
+	_build_header()
+	_build_cards_grid()
+	_build_campaign_modal()
+	call_deferred("_play_entrance_tweens")
 
-	var root_col: VBoxContainer = VBoxContainer.new()
-	root_col.add_theme_constant_override("separation", 20)
-	margin.add_child(root_col)
 
-	root_col.add_child(_build_header())
+func on_back_requested() -> bool:
+	if _stage_modal != null and _stage_modal.visible:
+		AudioManager.play_back()
+		_stage_modal.visible = false
+		return true
+	return false
 
+
+func _build_backdrop() -> void:
+	var bg: TextureRect = TextureRect.new()
+	bg.texture = load("res://assets/sprites/home_bg_valley.jpg") as Texture2D
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+
+	# Gentle sunlit wash so gold-framed cards pop sharply
+	var tint: ColorRect = ColorRect.new()
+	tint.color = Color(0.95, 0.97, 1.0, 0.14)
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tint)
+
+	var sparks: CPUParticles2D = CPUParticles2D.new()
+	sparks.texture = load("res://assets/sprites/sparkle_star.png") as Texture2D
+	sparks.position = Vector2(640.0, 120.0)
+	sparks.amount = 10
+	sparks.lifetime = 3.2
+	sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	sparks.emission_rect_extents = Vector2(580.0, 90.0)
+	sparks.gravity = Vector2(0.0, -5.0)
+	sparks.initial_velocity_min = 6.0
+	sparks.initial_velocity_max = 16.0
+	sparks.scale_amount_min = 0.22
+	sparks.scale_amount_max = 0.48
+	sparks.color = Color(1.0, 0.95, 0.68, 0.72)
+	add_child(sparks)
+
+
+func _build_flanking_commanders() -> void:
+	var left_cmd: TextureRect = TextureRect.new()
+	left_cmd.texture = UnitRenderer.get_unit_texture(&"commander", 0)
+	left_cmd.position = Vector2(-14.0, 74.0)
+	left_cmd.size = Vector2(204.0, 204.0)
+	left_cmd.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	left_cmd.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	left_cmd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(left_cmd)
+
+	var right_cmd: TextureRect = TextureRect.new()
+	right_cmd.texture = UnitRenderer.get_unit_texture(&"commander", 1)
+	right_cmd.flip_h = true
+	right_cmd.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right_cmd.offset_left = -190.0
+	right_cmd.offset_right = 14.0
+	right_cmd.offset_top = 74.0
+	right_cmd.offset_bottom = 278.0
+	right_cmd.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	right_cmd.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	right_cmd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(right_cmd)
+
+	# Gentle heroic breathing float via Tween
+	var tw: Tween = create_tween().set_loops().set_parallel(true)
+	tw.tween_property(left_cmd, "position:y", 66.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.chain().tween_property(left_cmd, "position:y", 74.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var tw2: Tween = create_tween().set_loops()
+	tw2.tween_property(right_cmd, "offset_top", 66.0, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw2.tween_property(right_cmd, "offset_top", 74.0, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _build_header() -> void:
+	# Top-left warm parchment Back button
+	var back_btn: Button = Button.new()
+	back_btn.text = "← Back"
+	back_btn.position = Vector2(20.0, 18.0)
+	back_btn.custom_minimum_size = Vector2(118, 44)
+	back_btn.focus_mode = Control.FOCUS_NONE
+	back_btn.add_theme_font_size_override("font_size", 18)
+	back_btn.add_theme_color_override("font_color", Color(0.14, 0.12, 0.10, 1.0))
+	var bsb: StyleBoxFlat = _flat_style(Color(0.92, 0.87, 0.78, 0.96), Color(0.16, 0.13, 0.10, 1.0), 12, 3, 4)
+	back_btn.add_theme_stylebox_override("normal", bsb)
+	back_btn.add_theme_stylebox_override("hover", bsb)
+	back_btn.add_theme_stylebox_override("pressed", bsb)
+	UITheme.attach_tap_feedback(back_btn)
+	back_btn.pressed.connect(func() -> void: SceneRouter.go_back())
+	add_child(back_btn)
+
+	# Compact centered logo + crimson gold-trimmed banner + parchment subtitle
+	var head: Control = Control.new()
+	head.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	head.offset_left = -330.0
+	head.offset_right = 330.0
+	head.offset_top = 4.0
+	head.offset_bottom = 200.0
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(head)
+
+	var slash: TextureRect = TextureRect.new()
+	slash.texture = load("res://assets/sprites/title_slash.png") as Texture2D
+	slash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	slash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	slash.anchor_left = 0.5
+	slash.anchor_right = 0.5
+	slash.offset_left = -140.0
+	slash.offset_right = 140.0
+	slash.offset_top = 0.0
+	slash.offset_bottom = 104.0
+	head.add_child(slash)
+
+	var swords: TextureRect = TextureRect.new()
+	swords.texture = load("res://assets/sprites/crossed_swords.png") as Texture2D
+	swords.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	swords.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	swords.anchor_left = 0.5
+	swords.anchor_right = 0.5
+	swords.offset_left = -134.0
+	swords.offset_right = 134.0
+	swords.offset_top = -10.0
+	swords.offset_bottom = 104.0
+	head.add_child(swords)
+
+	var l_battle: Label = _outlined_lbl("BATTLE", 28, Color.WHITE, 7)
+	l_battle.position = Vector2(190.0, 4.0)
+	l_battle.size = Vector2(280.0, 32.0)
+	head.add_child(l_battle)
+
+	var l_arena: Label = _outlined_lbl("ARENA", 26, Color.WHITE, 7)
+	l_arena.position = Vector2(190.0, 30.0)
+	l_arena.size = Vector2(280.0, 30.0)
+	head.add_child(l_arena)
+
+	var l_draw: Label = _outlined_lbl("DRAW", 38, Color(1.0, 0.80, 0.12, 1.0), 8)
+	l_draw.position = Vector2(190.0, 56.0)
+	l_draw.size = Vector2(280.0, 44.0)
+	head.add_child(l_draw)
+
+	# Crimson gold-bordered "Choose Game Mode" ribbon
+	var ribbon: Panel = Panel.new()
+	ribbon.position = Vector2(110.0, 102.0)
+	ribbon.size = Vector2(440.0, 54.0)
+	ribbon.add_theme_stylebox_override("panel", _flat_style(Color(0.56, 0.08, 0.08, 0.98), Color(0.95, 0.74, 0.18, 1.0), 14, 4, 8))
+	head.add_child(ribbon)
+
+	var r_lbl: Label = _outlined_lbl("Choose Game Mode", 30, Color(1.0, 0.97, 0.90, 1.0), 4)
+	r_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ribbon.add_child(r_lbl)
+
+	# Subtitle parchment strip
+	var sub_bg: Panel = Panel.new()
+	sub_bg.position = Vector2(126.0, 159.0)
+	sub_bg.size = Vector2(408.0, 32.0)
+	sub_bg.add_theme_stylebox_override("panel", _flat_style(Color(0.96, 0.93, 0.86, 0.95), Color(0.24, 0.20, 0.16, 0.90), 8, 2, 3))
+	head.add_child(sub_bg)
+
+	var sub_lbl: Label = Label.new()
+	sub_lbl.text = "Select how you want to set up and command your armies."
+	sub_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sub_lbl.add_theme_font_size_override("font_size", 14)
+	sub_lbl.add_theme_color_override("font_color", Color(0.16, 0.13, 0.11, 1.0))
+	sub_bg.add_child(sub_lbl)
+
+
+func _build_cards_grid() -> void:
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 2
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grid.offset_left = 44.0
+	grid.offset_right = -44.0
+	grid.offset_top = 206.0
+	grid.offset_bottom = -28.0
 	grid.add_theme_constant_override("h_separation", 20)
-	grid.add_theme_constant_override("v_separation", 20)
-	root_col.add_child(grid)
+	grid.add_theme_constant_override("v_separation", 18)
+	add_child(grid)
 
-	grid.add_child(_build_mode_card(
+	_cards.clear()
+	var c1: Control = _build_mode_card(
 		GameState.GameMode.CUSTOM_DUEL,
 		"Custom Battle",
 		"Paint both Red and Blue armies on opposite halves of the arena. Balanced rules and team limits.",
 		"DRAW & BATTLE",
-		UITheme.ACCENT_RED,
-		"Available"
-	))
-	grid.add_child(_build_mode_card(
+		"✓ Available",
+		Color(0.16, 0.62, 0.22, 1.0),
+		Color(0.76, 0.12, 0.10, 1.0),
+		Color(0.99, 0.92, 0.86, 1.0),
+		"res://assets/sprites/modes/card_custom_battle.jpg",
+		"res://assets/sprites/menu_swords.png"
+	)
+	var c2: Control = _build_mode_card(
 		GameState.GameMode.SANDBOX,
 		"Sandbox Mode",
 		"Paint freely anywhere on the canvas with relaxed placement rules to experiment with huge formations.",
 		"OPEN SANDBOX",
-		UITheme.ACCENT_BLUE,
-		"Available"
-	))
-	grid.add_child(_build_mode_card(
+		"✓ Available",
+		Color(0.16, 0.62, 0.22, 1.0),
+		Color(0.12, 0.44, 0.88, 1.0),
+		Color(0.88, 0.95, 1.0, 1.0),
+		"res://assets/sprites/modes/card_sandbox.jpg",
+		"res://assets/sprites/menu_flask.png"
+	)
+	var c3: Control = _build_mode_card(
 		GameState.GameMode.CAMPAIGN,
 		"Campaign",
 		"Outsmart progressive preset formations to earn coins and unlock Heavy Warriors and Commanders.",
 		"ENTER CAMPAIGN",
-		UITheme.ACCENT_GOLD,
-		"Stage %d Ready" % int(SaveManager.data.get("campaign_unlocked_level", 1))
-	))
-	grid.add_child(_build_mode_card(
+		"★ Stage %d Ready" % int(SaveManager.data.get("campaign_unlocked_level", 1)),
+		Color(0.86, 0.60, 0.08, 1.0),
+		Color(0.88, 0.56, 0.08, 1.0),
+		Color(0.93, 0.89, 0.98, 1.0),
+		"res://assets/sprites/modes/card_campaign.jpg",
+		"res://assets/sprites/menu_crown.png"
+	)
+	var c4: Control = _build_mode_card(
 		GameState.GameMode.QUICK_SKIRMISH,
 		"Quick Skirmish",
 		"Preview the battle arena flow immediately with a starter skirmish setup and speed controls.",
 		"OPEN ARENA",
-		UITheme.ACCENT_GREEN,
-		"Instant"
-	))
-	_build_campaign_modal()
+		"⚡ Instant",
+		Color(0.16, 0.62, 0.22, 1.0),
+		Color(0.14, 0.68, 0.18, 1.0),
+		Color(0.90, 0.96, 0.87, 1.0),
+		"res://assets/sprites/modes/card_skirmish.jpg",
+		"res://assets/sprites/menu_helmet.png"
+	)
+	_cards = [c1, c2, c3, c4]
+	for c in _cards:
+		grid.add_child(c)
+
+
+func _build_mode_card(
+	mode: GameState.GameMode,
+	title_text: String,
+	desc_text: String,
+	cta_text: String,
+	badge_text: String,
+	badge_col: Color,
+	header_accent: Color,
+	card_bg: Color,
+	art_path: String,
+	icon_path: String
+) -> Control:
+	# Outer gold-framed rounded card
+	var card: Panel = Panel.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.clip_contents = true
+	card.add_theme_stylebox_override("panel", _flat_style(card_bg, Color(0.94, 0.72, 0.18, 1.0), 22, 4, 8))
+
+	# Illustrated banner positioned across right ~68% of card
+	var art: TextureRect = TextureRect.new()
+	art.texture = load(art_path) as Texture2D
+	art.anchor_left = 0.24
+	art.anchor_right = 1.0
+	art.anchor_top = 0.0
+	art.anchor_bottom = 1.0
+	art.offset_left = 0.0
+	art.offset_right = -4.0
+	art.offset_top = 4.0
+	art.offset_bottom = -4.0
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(art)
+
+	# Butter-smooth horizontal gradient fade so text reads clearly with ZERO hard seam!
+	var grad: Gradient = Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.36, 0.64, 1.0])
+	grad.colors = PackedColorArray([
+		Color(card_bg.r, card_bg.g, card_bg.b, 1.0),
+		Color(card_bg.r, card_bg.g, card_bg.b, 0.96),
+		Color(card_bg.r, card_bg.g, card_bg.b, 0.0),
+		Color(card_bg.r, card_bg.g, card_bg.b, 0.0),
+	])
+	var gtex: GradientTexture2D = GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.fill = GradientTexture2D.FILL_LINEAR
+	gtex.fill_from = Vector2(0.0, 0.5)
+	gtex.fill_to = Vector2(1.0, 0.5)
+	var fade_rect: TextureRect = TextureRect.new()
+	fade_rect.texture = gtex
+	fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade_rect.offset_left = 4.0
+	fade_rect.offset_right = -4.0
+	fade_rect.offset_top = 4.0
+	fade_rect.offset_bottom = -4.0
+	fade_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(fade_rect)
+
+	# Colored comic header stripe across top
+	var hdr_col: Color = header_accent
+	if mode == GameState.GameMode.CAMPAIGN:
+		hdr_col = Color(0.46, 0.24, 0.68, 1.0)
+	elif mode == GameState.GameMode.QUICK_SKIRMISH:
+		hdr_col = Color(0.24, 0.54, 0.18, 1.0)
+
+	var hdr_bar: Panel = Panel.new()
+	hdr_bar.anchor_left = 0.0
+	hdr_bar.anchor_right = 1.0
+	hdr_bar.offset_left = 4.0
+	hdr_bar.offset_right = -4.0
+	hdr_bar.offset_top = 4.0
+	hdr_bar.offset_bottom = 52.0
+	var hsb: StyleBoxFlat = StyleBoxFlat.new()
+	hsb.bg_color = hdr_col
+	hsb.corner_radius_top_left = 18
+	hsb.corner_radius_top_right = 18
+	hdr_bar.add_theme_stylebox_override("panel", hsb)
+	hdr_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(hdr_bar)
+
+	# Crisp white circular medallion behind dark-ink header icon for instant contrast
+	var ico_bg: Panel = Panel.new()
+	ico_bg.position = Vector2(12.0, 6.0)
+	ico_bg.size = Vector2(36.0, 36.0)
+	ico_bg.add_theme_stylebox_override("panel", _flat_style(Color(1.0, 1.0, 1.0, 0.96), Color(0.12, 0.12, 0.16, 0.65), 18, 2, 0))
+	hdr_bar.add_child(ico_bg)
+
+	var ico: TextureRect = TextureRect.new()
+	ico.texture = load(icon_path) as Texture2D
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ico.offset_left = 6.0
+	ico.offset_right = -6.0
+	ico.offset_top = 6.0
+	ico.offset_bottom = -6.0
+	ico_bg.add_child(ico)
+
+	var title: Label = _outlined_lbl(title_text, 24, Color.WHITE, 4)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.position = Vector2(56.0, 4.0)
+	title.size = Vector2(340.0, 40.0)
+	hdr_bar.add_child(title)
+
+	# Status badge pill on top-right of header
+	var badge: Panel = Panel.new()
+	badge.anchor_left = 1.0
+	badge.anchor_right = 1.0
+	badge.offset_left = -132.0 if badge_text.length() > 11 else -112.0
+	badge.offset_right = -12.0
+	badge.offset_top = 10.0
+	badge.offset_bottom = 38.0
+	badge.add_theme_stylebox_override("panel", _flat_style(badge_col, Color(0.08, 0.14, 0.08, 0.85), 14, 2, 0))
+	hdr_bar.add_child(badge)
+
+	var blbl: Label = Label.new()
+	blbl.text = badge_text
+	blbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	blbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	blbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	blbl.add_theme_font_size_override("font_size", 12)
+	blbl.add_theme_color_override("font_color", Color.WHITE)
+	badge.add_child(blbl)
+
+	# Readable description text on left half
+	var desc: Label = Label.new()
+	desc.text = desc_text
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.anchor_left = 0.0
+	desc.anchor_right = 0.56
+	desc.offset_left = 18.0
+	desc.offset_right = -8.0
+	desc.offset_top = 64.0
+	desc.offset_bottom = 152.0
+	desc.add_theme_font_size_override("font_size", 15)
+	desc.add_theme_color_override("font_color", Color(0.14, 0.16, 0.22, 1.0))
+	card.add_child(desc)
+
+	# Glossy comic pill CTA button across bottom
+	var btn: Button = Button.new()
+	btn.text = cta_text
+	btn.anchor_left = 0.14
+	btn.anchor_right = 0.86
+	btn.anchor_top = 1.0
+	btn.anchor_bottom = 1.0
+	btn.offset_top = -62.0
+	btn.offset_bottom = -12.0
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 20)
+	btn.add_theme_color_override("font_color", Color.WHITE)
+	btn.add_theme_color_override("font_outline_color", Color(0.08, 0.08, 0.12, 0.90))
+	btn.add_theme_constant_override("outline_size", 4)
+	var bnorm: StyleBoxFlat = _flat_style(header_accent, Color(0.12, 0.10, 0.08, 1.0), 25, 3, 5)
+	var bhov: StyleBoxFlat = bnorm.duplicate() as StyleBoxFlat
+	bhov.bg_color = header_accent.lightened(0.10)
+	var bprs: StyleBoxFlat = bnorm.duplicate() as StyleBoxFlat
+	bprs.bg_color = header_accent.darkened(0.12)
+	btn.add_theme_stylebox_override("normal", bnorm)
+	btn.add_theme_stylebox_override("hover", bhov)
+	btn.add_theme_stylebox_override("pressed", bprs)
+	UITheme.attach_tap_feedback(btn)
+	btn.pressed.connect(func() -> void:
+		AudioManager.play_confirm()
+		GameState.set_mode(mode)
+		if mode == GameState.GameMode.QUICK_SKIRMISH:
+			GameState.draft_units = CampaignPresets.get_balanced_skirmish()
+			SceneRouter.go_to(SceneRouter.Screen.BATTLE_ARENA)
+		elif mode == GameState.GameMode.CAMPAIGN:
+			_open_campaign_modal()
+		else:
+			GameState.clear_draft()
+			SceneRouter.go_to(SceneRouter.Screen.ARMY_EDITOR)
+	)
+	card.add_child(btn)
+
+	return card
 
 
 func _build_campaign_modal() -> void:
 	_stage_modal = ColorRect.new()
-	_stage_modal.color = Color(0.08, 0.12, 0.20, 0.48)
-	_stage_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_stage_modal.color = Color(0.08, 0.12, 0.20, 0.55)
+	_stage_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_stage_modal.visible = false
 	add_child(_stage_modal)
 
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_stage_modal.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.custom_minimum_size = Vector2(560, 0)
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 22, 2, 16))
+	card.add_theme_stylebox_override("panel", _flat_style(Color(0.98, 0.96, 0.92, 1.0), Color(0.94, 0.72, 0.18, 1.0), 22, 4, 14))
 	center.add_child(card)
 
 	var col: VBoxContainer = VBoxContainer.new()
@@ -108,14 +475,6 @@ func _build_campaign_modal() -> void:
 	_stage_list = VBoxContainer.new()
 	_stage_list.add_theme_constant_override("separation", 8)
 	col.add_child(_stage_list)
-
-
-func on_back_requested() -> bool:
-	if _stage_modal != null and _stage_modal.visible:
-		AudioManager.play_back()
-		_stage_modal.visible = false
-		return true
-	return false
 
 
 func _open_campaign_modal() -> void:
@@ -166,103 +525,43 @@ func _open_campaign_modal() -> void:
 	_stage_modal.visible = true
 
 
-func _build_header() -> HBoxContainer:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-
-	var back_btn: Button = Button.new()
-	back_btn.text = "← Back"
-	UITheme.style_secondary_button(back_btn, 18, 12, Vector2(120, 48))
-	UITheme.attach_tap_feedback(back_btn)
-	back_btn.pressed.connect(func() -> void: SceneRouter.go_back())
-	row.add_child(back_btn)
-
-	var title_box: VBoxContainer = VBoxContainer.new()
-	title_box.add_theme_constant_override("separation", 2)
-	row.add_child(title_box)
-
-	var title: Label = Label.new()
-	title.text = "Choose Game Mode"
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
-	title_box.add_child(title)
-
-	var sub: Label = Label.new()
-	sub.text = "Select how you want to set up and command your armies."
-	sub.add_theme_font_size_override("font_size", 15)
-	sub.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
-	title_box.add_child(sub)
-
-	return row
+func _play_entrance_tweens() -> void:
+	for i in _cards.size():
+		var c: Control = _cards[i]
+		c.pivot_offset = c.size * 0.5
+		c.scale = Vector2(0.86, 0.86)
+		c.modulate.a = 0.0
+		var tw: Tween = create_tween().set_parallel(true)
+		tw.tween_property(c, "scale", Vector2.ONE, 0.36).set_delay(float(i) * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(c, "modulate:a", 1.0, 0.22).set_delay(float(i) * 0.07)
 
 
-func _build_mode_card(
-	mode: GameState.GameMode,
-	title_text: String,
-	desc_text: String,
-	cta_text: String,
-	accent: Color,
-	badge_text: String
-) -> PanelContainer:
-	var card: PanelContainer = PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 20, 2, 10))
+func _outlined_lbl(txt: String, font_size: int, fill: Color, outline: int) -> Label:
+	var lbl: Label = Label.new()
+	lbl.text = txt
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", fill)
+	lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.09, 0.13, 1.0))
+	lbl.add_theme_constant_override("outline_size", outline)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.06, 0.08, 0.12, 0.38))
+	lbl.add_theme_constant_override("shadow_offset_y", 3)
+	return lbl
 
-	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
-	card.add_child(col)
 
-	var top: HBoxContainer = HBoxContainer.new()
-	col.add_child(top)
-
-	var title: Label = Label.new()
-	title.text = title_text
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-
-	var badge: PanelContainer = PanelContainer.new()
+func _flat_style(bg: Color, border: Color, radius: int, bw: int, shadow: int) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(accent.r, accent.g, accent.b, 0.14)
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	badge.add_theme_stylebox_override("panel", sb)
-	var badge_lbl: Label = Label.new()
-	badge_lbl.text = badge_text
-	badge_lbl.add_theme_font_size_override("font_size", 12)
-	badge_lbl.add_theme_color_override("font_color", accent.darkened(0.2))
-	badge.add_child(badge_lbl)
-	top.add_child(badge)
-
-	var desc: Label = Label.new()
-	desc.text = desc_text
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	desc.add_theme_font_size_override("font_size", 15)
-	desc.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
-	col.add_child(desc)
-
-	var btn: Button = Button.new()
-	btn.text = cta_text
-	UITheme.style_button(btn, accent, Color.WHITE, 18, 12, Vector2(0, 50))
-	UITheme.attach_tap_feedback(btn)
-	btn.pressed.connect(func() -> void:
-		AudioManager.play_confirm()
-		GameState.set_mode(mode)
-		if mode == GameState.GameMode.QUICK_SKIRMISH:
-			GameState.draft_units = CampaignPresets.get_balanced_skirmish()
-			SceneRouter.go_to(SceneRouter.Screen.BATTLE_ARENA)
-		elif mode == GameState.GameMode.CAMPAIGN:
-			_open_campaign_modal()
-		else:
-			GameState.clear_draft()
-			SceneRouter.go_to(SceneRouter.Screen.ARMY_EDITOR)
-	)
-	col.add_child(btn)
-
-	return card
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	if shadow > 0:
+		sb.shadow_color = Color(0.06, 0.08, 0.14, 0.26)
+		sb.shadow_size = shadow
+		sb.shadow_offset = Vector2(0, 4)
+	return sb
