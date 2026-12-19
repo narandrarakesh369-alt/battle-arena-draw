@@ -4,11 +4,13 @@ extends Control
 
 var _coins_label: Label
 var _battles_label: Label
+var _update_btn: Button
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	SaveManager.economy_changed.connect(_on_economy_changed)
+	UpdateChecker.update_available.connect(_on_update_available)
 
 	var bg: BattlefieldBackdrop = BattlefieldBackdrop.new()
 	add_child(bg)
@@ -199,6 +201,18 @@ func _build_bottom_bar() -> HBoxContainer:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 
+	_update_btn = Button.new()
+	_update_btn.visible = UpdateChecker.has_update()
+	UITheme.style_button(_update_btn, UITheme.ACCENT_GOLD, Color.WHITE, 14, 10, Vector2(180, 38))
+	UITheme.attach_tap_feedback(_update_btn)
+	_update_btn.pressed.connect(func() -> void:
+		AudioManager.play_confirm()
+		UpdateChecker.open_download_url()
+	)
+	if UpdateChecker.has_update():
+		_update_btn.text = "Update v%s ↓" % String(UpdateChecker.latest_info.get("version_name", ""))
+	row.add_child(_update_btn)
+
 	var results_btn: Button = Button.new()
 	results_btn.text = "Last Results"
 	UITheme.style_secondary_button(results_btn, 14, 10, Vector2(130, 38))
@@ -240,3 +254,10 @@ func _refresh_stats() -> void:
 
 func _on_economy_changed(_coins: int) -> void:
 	_refresh_stats()
+
+
+func _on_update_available(info: Dictionary) -> void:
+	if _update_btn == null:
+		return
+	_update_btn.text = "Update v%s ↓" % String(info.get("version_name", ""))
+	_update_btn.visible = true

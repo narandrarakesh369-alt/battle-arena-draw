@@ -1,0 +1,99 @@
+extends Node
+## Lightweight non-blocking in-app update checker (autoload: UpdateChecker).
+## Fetches version.json hosted on Vercel on startup (and on demand from Settings).
+## Fails silently when offline so the game remains 100% playable with no connection.
+
+signal check_finished(status: StringName, info: Dictionary)
+signal update_available(info: Dictionary)
+
+const APP_VERSION_CODE: int = 2
+const APP_VERSION_NAME: String = "0.3.0"
+const MANIFEST_URL: String = "https://battle-arena-draw-updates.vercel.app/version.json"
+const REQUEST_TIMEOUT_SECONDS: float = 6.0
+
+var latest_info: Dictionary = {}
+var is_checking: bool = false
+var last_status: StringName = &"idle"  # &"idle", &"checking", &"up_to_date", &"update_available", &"offline"
+
+var _http: HTTPRequest
+
+
+func _ready() -> void:
+	_http = HTTPRequest.new()
+	_http.timeout = REQUEST_TIMEOUT_SECONDS
+	_http.request_completed.connect(_on_request_completed)
+	add_child(_http)
+	# Delay slightly so splash screen transition starts smoothly with zero contention
+	call_deferred("_schedule_startup_check")
+
+
+func _schedule_startup_check() -> void:
+	var timer: SceneTreeTimer = get_tree().create_timer(1.5)
+	timer.timeout.connect(func() -> void: check_for_updates())
+
+
+func check_for_updates() -> void:
+	if is_checking:
+		return
+	if not OS.has_feature("web") and DisplayServer.get_name() == "headless":
+		# Skip external network calls during headless CI/unit tests
+		return
+	is_checking = true
+	last_status = &"checking"
+	var err: Error = _http.request(MANIFEST_URL, ["Cache-Control: no-cache"])
+	if err != OK:
+		is_checking = false
+		last_status = &"offline"
+		check_finished.emit(&"offline", {})
+
+
+func has_update() -> bool:
+	return not latest_info.is_empty() and int(latest_info.get("version_code", 0)) > APP_VERSION_CODE
+
+
+func open_download_url() -> void:
+	var url: String = String(latest_info.get("download_url", ""))
+	if url.begins_with("https://"):
+		OS.shell_open(url)
+
+
+## Pure manifest parser (easy to unit test without network access).
+func parse_manifest(body_text: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(body_text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var d: Dictionary = parsed as Dictionary
+	var remote_code: int = int(d.get("version_code", 0))
+	var remote_name: String = String(d.get("version_name", "")).strip_edges()
+	var dl_url: String = String(d.get("download_url", "")).strip_edges()
+	if remote_code <= 0 or remote_name.is_empty():
+		return {}
+	if not dl_url.begins_with("https://"):
+		dl_url = ""
+	return {
+		"version_code": remote_code,
+		"version_name": remote_name,
+		"download_url": dl_url,
+		"notes": String(d.get("notes", "")).strip_edges(),
+	}
+
+
+func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	is_checking = false
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		last_status = &"offline"
+		check_finished.emit(&"offline", {})
+		return
+	var info: Dictionary = parse_manifest(body.get_string_from_utf8())
+	if info.is_empty():
+		last_status = &"offline"
+		check_finished.emit(&"offline", {})
+		return
+	latest_info = info
+	if int(info["version_code"]) > APP_VERSION_CODE:
+		last_status = &"update_available"
+		update_available.emit(info)
+		check_finished.emit(&"update_available", info)
+	else:
+		last_status = &"up_to_date"
+		check_finished.emit(&"up_to_date", info)

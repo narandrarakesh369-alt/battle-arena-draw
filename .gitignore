@@ -13,3 +13,6 @@ build/
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Vercel local project links
+.vercel/
