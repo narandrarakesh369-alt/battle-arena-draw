@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/unit_definition.gd" id="1_udef"]
+
+[resource]
+script = ExtResource("1_udef")
+id = &"spearman"
+display_name = "Spearman"
+unit_type = 2
+role_label = "Reach"
+description = "Long-reach polearm specialist who strikes safely ahead of standard melee infantry."
+max_health = 88.0
+damage = 18.0
+attack_range = 56.0
+attack_cooldown = 1.0
+attack_style = 0
+projectile_speed = 0.0
+knockback_force = 125.0
+armor = 1.0
+move_speed = 112.0
+radius = 12.0
+separation_radius = 28.0
+mass = 1.05
+cost_points = 14
+unlocked_by_default = true
+unlock_coin_cost = 0
+aura_radius = 0.0
+aura_damage_bonus = 0.0
+emblem_symbol = "SP"
+accent_tint = Color(0.92, 0.52, 0.2, 1)

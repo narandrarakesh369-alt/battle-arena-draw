@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/unit_definition.gd" id="1_udef"]
+
+[resource]
+script = ExtResource("1_udef")
+id = &"infantry"
+display_name = "Infantry"
+unit_type = 0
+role_label = "Frontline"
+description = "Balanced sword fighter with reliable speed, health, and steady melee strikes."
+max_health = 100.0
+damage = 14.0
+attack_range = 34.0
+attack_cooldown = 0.85
+attack_style = 0
+projectile_speed = 0.0
+knockback_force = 90.0
+armor = 1.0
+move_speed = 115.0
+radius = 12.0
+separation_radius = 27.0
+mass = 1.0
+cost_points = 10
+unlocked_by_default = true
+unlock_coin_cost = 0
+aura_radius = 0.0
+aura_damage_bonus = 0.0
+emblem_symbol = "SW"
+accent_tint = Color(0.95, 0.72, 0.25, 1)

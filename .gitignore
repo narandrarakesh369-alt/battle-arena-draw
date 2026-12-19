@@ -1,0 +1,15 @@
+# Godot 4+ generated files
+.godot/
+*.translation
+
+# Exported builds & signing credentials
+build/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.tmp

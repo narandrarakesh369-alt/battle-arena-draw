@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/unit_definition.gd" id="1_udef"]
+
+[resource]
+script = ExtResource("1_udef")
+id = &"archer"
+display_name = "Archer"
+unit_type = 1
+role_label = "Ranged"
+description = "Agile longbow unit that rains arrows from behind the frontline. Fragile in close quarters."
+max_health = 62.0
+damage = 13.0
+attack_range = 245.0
+attack_cooldown = 1.15
+attack_style = 1
+projectile_speed = 460.0
+knockback_force = 45.0
+armor = 0.0
+move_speed = 108.0
+radius = 11.0
+separation_radius = 26.0
+mass = 0.85
+cost_points = 15
+unlocked_by_default = true
+unlock_coin_cost = 0
+aura_radius = 0.0
+aura_damage_bonus = 0.0
+emblem_symbol = "AR"
+accent_tint = Color(0.28, 0.78, 0.52, 1)

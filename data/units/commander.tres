@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/unit_definition.gd" id="1_udef"]
+
+[resource]
+script = ExtResource("1_udef")
+id = &"commander"
+display_name = "Commander"
+unit_type = 5
+role_label = "Support"
+description = "Veteran captain carrying a battle banner that boosts nearby allies' attack damage."
+max_health = 165.0
+damage = 20.0
+attack_range = 40.0
+attack_cooldown = 0.95
+attack_style = 0
+projectile_speed = 0.0
+knockback_force = 135.0
+armor = 3.0
+move_speed = 104.0
+radius = 15.0
+separation_radius = 33.0
+mass = 1.4
+cost_points = 32
+unlocked_by_default = false
+unlock_coin_cost = 200
+aura_radius = 115.0
+aura_damage_bonus = 0.25
+emblem_symbol = "CM"
+accent_tint = Color(0.96, 0.62, 0.08, 1)

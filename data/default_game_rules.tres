@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="GameRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/game_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+base_spawn_spacing = 34.0
+min_brush_size = 16.0
+max_brush_size = 96.0
+default_brush_size = 36.0
+brush_spread_ratio = 0.42
+max_units_per_dab = 3
+tap_places_single_unit = true
+default_max_units_per_team = 50
+hard_max_total_units = 120
+battlefield_padding = 28.0
+enforce_side_divider_in_duel = true
+center_divider_gap = 24.0
+default_speed_options = PackedFloat32Array(0.5, 1, 2, 3)
+hit_flash_duration = 0.12
+projectile_pool_size = 120
+effect_pool_size = 96
