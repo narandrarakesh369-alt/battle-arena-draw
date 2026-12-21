@@ -1,6 +1,13 @@
 {
-  "version_code": 3,
-  "version_name": "0.4.0",
+  "version_code": 4,
+  "version_name": "0.5.0",
+  "size_mb": 35.4,
   "download_url": "https://github.com/narandrarakesh369-alt/battle-arena-draw/releases/latest",
-  "notes": "Unified medieval comic UI across all 8 screens, 25 real CC0 Kenney.nl OGG sound effects with shuffle-bag audio, animated valley home screen, and Victory MVP portrait overlay."
+  "notes": "New icon & loading screen, castle battlefield arena, unlimited AI Sandbox Mode (4 difficulties), and 80-sound Earshot audio library.",
+  "notes_list": [
+    "New app icon & full-screen castle loading screen",
+    "Illustrated castle clearing battlefield (grid hidden)",
+    "Unlimited Sandbox Mode vs AI (Easy 1.0x – Insane 2.0x)",
+    "80 Earshot sounds, music, ambience & volume sliders"
+  ]
 }
