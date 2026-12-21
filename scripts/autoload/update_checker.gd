@@ -9,12 +9,14 @@ signal update_available(info: Dictionary)
 const APP_VERSION_CODE: int = 3
 const APP_VERSION_NAME: String = "0.4.0"
 const MANIFEST_URL: String = "https://battle-arena-draw-updates.vercel.app/version.json"
-const REQUEST_TIMEOUT_SECONDS: float = 6.0
+const FALLBACK_MANIFEST_URL: String = "https://raw.githubusercontent.com/narandrarakesh369-alt/battle-arena-draw/main/updates/version.json"
+const REQUEST_TIMEOUT_SECONDS: float = 8.0
 
 var latest_info: Dictionary = {}
 var is_checking: bool = false
 var last_status: StringName = &"idle"  # &"idle", &"checking", &"up_to_date", &"update_available", &"offline"
 var popup_dismissed_version: int = 0
+var _using_fallback: bool = false
 
 var _http: HTTPRequest
 
@@ -40,12 +42,22 @@ func check_for_updates() -> void:
 		# Skip external network calls during headless CI/unit tests
 		return
 	is_checking = true
+	_using_fallback = false
 	last_status = &"checking"
 	var err: Error = _http.request(MANIFEST_URL, ["Cache-Control: no-cache"])
 	if err != OK:
-		is_checking = false
-		last_status = &"offline"
-		check_finished.emit(&"offline", {})
+		_try_fallback_or_fail()
+
+
+func _try_fallback_or_fail() -> void:
+	if not _using_fallback:
+		_using_fallback = true
+		var err: Error = _http.request(FALLBACK_MANIFEST_URL, ["Cache-Control: no-cache"])
+		if err == OK:
+			return
+	is_checking = false
+	last_status = &"offline"
+	check_finished.emit(&"offline", {})
 
 
 func has_update() -> bool:
@@ -108,16 +120,14 @@ func parse_manifest(body_text: String) -> Dictionary:
 
 
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	is_checking = false
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
-		last_status = &"offline"
-		check_finished.emit(&"offline", {})
+		_try_fallback_or_fail()
 		return
 	var info: Dictionary = parse_manifest(body.get_string_from_utf8())
 	if info.is_empty():
-		last_status = &"offline"
-		check_finished.emit(&"offline", {})
+		_try_fallback_or_fail()
 		return
+	is_checking = false
 	latest_info = info
 	if int(info["version_code"]) > APP_VERSION_CODE:
 		last_status = &"update_available"
