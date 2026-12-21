@@ -203,6 +203,9 @@ func _build_unit_card(def: UnitDefinition) -> Control:
 		btn.pressed.connect(func() -> void:
 			if SaveManager.try_unlock_unit(def):
 				AudioManager.play_unlock()
+				AudioManager.play_coin()
+			else:
+				AudioManager.play_error()
 		)
 	bcol.add_child(btn)
 	return card

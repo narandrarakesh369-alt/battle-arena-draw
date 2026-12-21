@@ -86,12 +86,14 @@ func _start_simulation(seed_val: int, replay_flag: bool) -> void:
 	_speed_btn.text = SandboxAI.format_speed(_sim.speed_multiplier)
 	_sim.counts_changed.connect(_on_counts_changed)
 	_sim.battle_finished.connect(_on_battle_finished)
-	_sim.sound_event.connect(_on_sim_sound_event)
+	_sim.spatial_sound_event.connect(_on_sim_sound_event)
 	_sim.performance_warning.connect(func(msg: String) -> void:
 		if _seed_lbl != null:
 			_seed_lbl.text = "⚠ " + msg
 	)
 	_sim.setup(GameState.draft_units, _view.size, GameState.rules, GameState.battle_seed)
+	AudioManager.play_music(&"battle")
+	AudioManager.play_ambience(&"battlefield")
 	AudioManager.play_battle_event(&"start")
 
 	_view.simulation = _sim
@@ -115,14 +117,14 @@ func _start_simulation(seed_val: int, replay_flag: bool) -> void:
 	_view.queue_redraw()
 
 
-func _on_sim_sound_event(ev: StringName) -> void:
-	AudioManager.play_battle_event(ev)
+func _on_sim_sound_event(ev: StringName, pos: Vector2 = Vector2(-1.0, -1.0)) -> void:
+	AudioManager.play_battle_event(ev, pos)
 	# Subtle throttled micro-shake on heavy impacts so clashes feel punchy
-	if ev == &"heavy_hit" and _view != null and not _sim.is_finished:
+	if (ev == &"heavy_hit" or ev == &"critical_hit") and _view != null and not _sim.is_finished:
 		var now_ms: int = Time.get_ticks_msec()
 		if now_ms - _last_shake_ms >= 480:
 			_last_shake_ms = now_ms
-			Tweens2D.add_shake(create_tween(), _view, {"range": 2.2, "duration": 0.14, "intval": 0.03, "decay": 0.80})
+			Tweens2D.add_shake(create_tween(), _view, {"range": 2.4 if ev == &"critical_hit" else 2.0, "duration": 0.14, "intval": 0.03, "decay": 0.80})
 
 
 func _build_top_hud() -> PanelContainer:
@@ -460,6 +462,8 @@ func _on_battle_finished(result: Dictionary) -> void:
 	var coins: int = int(result.get("coins_earned", 0))
 	var mvp: String = String(result.get("mvp_unit", "—"))
 	var ach_list: Array = result.get("achievements_unlocked", []) as Array
+	if not bool(result.get("is_replay", false)) and not ach_list.is_empty():
+		AudioManager.play_achievement()
 	var extra: String = "\n+%d Coins Earned • MVP: %s (%d DMG)" % [coins, mvp, int(result.get("mvp_damage", 0))]
 	if bool(result.get("is_sandbox", false)):
 		extra = "\nSandbox (%s • %s) • MVP: %s (%d DMG) • No Campaign Rewards" % [

@@ -41,6 +41,10 @@ window/handheld/orientation=4
 
 pointing/emulate_touch_from_mouse=true
 
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

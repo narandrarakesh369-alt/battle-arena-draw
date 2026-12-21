@@ -10,6 +10,7 @@ extends RefCounted
 signal counts_changed(red_alive: int, blue_alive: int)
 signal battle_finished(result: Dictionary)
 signal sound_event(event_name: StringName)
+signal spatial_sound_event(event_name: StringName, pos: Vector2)
 signal performance_warning(message: String)
 
 const WINNER_DRAW: int = -1
@@ -384,16 +385,27 @@ func _perform_attack(attacker: BattleUnit, target: BattleUnit, dir: Vector2) -> 
 
 	if attacker.def.attack_style == UnitDefinition.AttackStyle.RANGED:
 		_spawn_projectile(attacker, target, dir, dmg)
-		sound_event.emit(&"bow_shot")
+		_emit_sfx(&"bow_shot", attacker.pos)
 	else:
-		_apply_damage(target, attacker.id, dmg, dir * attacker.def.knockback_force)
-		_spawn_effect(1, attacker.pos + dir * (attacker.def.radius + 10.0), dir, GameState.get_team_color(attacker.team as GameState.Team), attacker.def.radius * 1.15, 0.16)
-		if target.def.unit_type == UnitDefinition.UnitType.SHIELD_BEARER:
-			sound_event.emit(&"shield_block")
+		var is_crit: bool = _rng.randf() < 0.08
+		var hit_dmg: float = dmg * (1.45 if is_crit else 1.0)
+		_apply_damage(target, attacker.id, hit_dmg, dir * attacker.def.knockback_force)
+		_spawn_effect(1, attacker.pos + dir * (attacker.def.radius + 10.0), dir, GameState.get_team_color(attacker.team as GameState.Team), attacker.def.radius * (1.35 if is_crit else 1.15), 0.16)
+		if is_crit:
+			_emit_sfx(&"critical_hit", target.pos)
+		elif target.def.unit_type == UnitDefinition.UnitType.SHIELD_BEARER:
+			_emit_sfx(&"shield_block", target.pos)
 		elif attacker.def.unit_type == UnitDefinition.UnitType.HEAVY_WARRIOR:
-			sound_event.emit(&"heavy_hit")
+			_emit_sfx(&"heavy_hit", target.pos)
+		elif attacker.def.unit_type == UnitDefinition.UnitType.SPEARMAN:
+			_emit_sfx(&"spear_thrust", attacker.pos)
 		else:
-			sound_event.emit(&"melee_hit")
+			_emit_sfx(&"melee_hit", target.pos)
+
+
+func _emit_sfx(ev: StringName, pos: Vector2) -> void:
+	sound_event.emit(ev)
+	spatial_sound_event.emit(ev, pos)
 
 
 func _spawn_projectile(attacker: BattleUnit, target: BattleUnit, dir: Vector2, dmg: float) -> void:
@@ -465,6 +477,7 @@ func _tick_projectiles(dt: float) -> void:
 					if pos.distance_squared_to(u.pos) <= hit_r * hit_r:
 						var dir: Vector2 = (p["vel"] as Vector2).normalized()
 						_apply_damage(u, int(p["source_id"]), float(p["damage"]), dir * float(p["knockback"]))
+						_emit_sfx(&"arrow_hit", u.pos)
 						p["active"] = false
 						hit = true
 						break
@@ -493,6 +506,7 @@ func _apply_damage(victim: BattleUnit, source_id: int, raw_damage: float, kb_imp
 		if attacker != null:
 			attacker.kills += 1
 		sound_event.emit(&"defeat")
+		spatial_sound_event.emit(&"defeat", victim.pos)
 		replay_events.append({
 			"t": snappedf(elapsed_time, 0.01),
 			"kind": "kill",

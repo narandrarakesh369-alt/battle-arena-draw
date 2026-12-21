@@ -27,6 +27,11 @@ func _default_save_data() -> Dictionary:
 		"campaign_unlocked_level": 1,
 		"settings": {
 			"sfx_enabled": true,
+			"music_enabled": true,
+			"master_volume": 1.0,
+			"music_volume": 0.65,
+			"ui_volume": 0.90,
+			"combat_volume": 0.90,
 			"haptics_enabled": true,
 			"show_grid": false,
 			"show_health_bars": true,

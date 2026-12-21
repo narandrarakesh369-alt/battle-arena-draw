@@ -46,6 +46,16 @@ func _ready() -> void:
 
 	list.add_child(_build_toggle_row("🔊", Color(0.84, 0.18, 0.14), "Sound Effects", "Play tactical UI and combat feedback sounds.", "sfx_enabled", true))
 	list.add_child(_divider())
+	list.add_child(_build_toggle_row("♪", Color(0.14, 0.56, 0.86), "Music & Ambience", "Play background fantasy music and battlefield atmosphere.", "music_enabled", true))
+	list.add_child(_divider())
+	list.add_child(_build_volume_row("🎚", Color(0.32, 0.36, 0.48), "Master Volume", "Overall game volume across all buses.", "master_volume", 1.0))
+	list.add_child(_divider())
+	list.add_child(_build_volume_row("🎵", Color(0.12, 0.48, 0.82), "Music Volume", "Background menu, campaign, and battle music.", "music_volume", 0.65))
+	list.add_child(_divider())
+	list.add_child(_build_volume_row("🖱", Color(0.76, 0.48, 0.10), "UI Volume", "Button taps, popups, and reward chimes.", "ui_volume", 0.90))
+	list.add_child(_divider())
+	list.add_child(_build_volume_row("⚔", Color(0.80, 0.16, 0.16), "Combat Volume", "Swords, arrows, shields, impacts, and cheers.", "combat_volume", 0.90))
+	list.add_child(_divider())
 	list.add_child(_build_toggle_row("♫", Color(0.56, 0.18, 0.80), "Haptic Feedback", "Vibrate gently on mobile button taps and drawing.", "haptics_enabled", true))
 	list.add_child(_divider())
 	list.add_child(_build_toggle_row("♥", Color(0.84, 0.16, 0.24), "Show Unit Health Bars", "Display compact health bars above damaged units.", "show_health_bars", true))
@@ -344,6 +354,57 @@ func _build_update_row() -> HBoxContainer:
 		UpdateChecker.check_for_updates()
 	)
 	row.add_child(check_btn)
+	return row
+
+
+func _build_volume_row(icon_txt: String, badge_col: Color, title: String, subtitle: String, key: String, default_val: float) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(_make_icon_badge(icon_txt, badge_col))
+
+	var info: VBoxContainer = VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+
+	var lbl: Label = Label.new()
+	lbl.text = title
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
+	info.add_child(lbl)
+
+	var desc: Label = Label.new()
+	desc.text = subtitle
+	desc.add_theme_font_size_override("font_size", 12)
+	desc.add_theme_color_override("font_color", ComicUI.BROWN_SUB)
+	info.add_child(desc)
+
+	var cur_pct: int = clampi(int(round(float(SaveManager.get_setting(key, default_val)) * 100.0)), 0, 100)
+	var slider: HSlider = HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 5
+	slider.value = cur_pct
+	slider.custom_minimum_size = Vector2(210, 28)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(slider)
+
+	var val_pill: PanelContainer = PanelContainer.new()
+	val_pill.add_theme_stylebox_override("panel", ComicUI.make_style(Color(0.24, 0.18, 0.14, 1.0), ComicUI.INK, 10, 2, 0, 10, 4))
+	val_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pct_lbl: Label = Label.new()
+	pct_lbl.text = "%d%%" % cur_pct
+	pct_lbl.custom_minimum_size = Vector2(42, 0)
+	pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pct_lbl.add_theme_font_size_override("font_size", 14)
+	pct_lbl.add_theme_color_override("font_color", Color.WHITE)
+	val_pill.add_child(pct_lbl)
+	row.add_child(val_pill)
+
+	slider.value_changed.connect(func(v: float) -> void:
+		var iv: int = int(v)
+		pct_lbl.text = "%d%%" % iv
+		SaveManager.set_setting(key, float(iv) / 100.0)
+	)
 	return row
 
 

@@ -63,6 +63,8 @@ func _ready() -> void:
 			_ai_last_matched_player_count = _canvas.count_team(GameState.Team.RED)
 	if not SaveManager.is_unit_unlocked(GameState.selected_unit_id):
 		GameState.selected_unit_id = &"infantry"
+	AudioManager.stop_ambience()
+	AudioManager.play_music(&"campaign" if GameState.current_mode == GameState.GameMode.CAMPAIGN else &"main_menu")
 	_refresh_ui()
 
 
@@ -375,10 +377,10 @@ func _build_bottom_palette() -> PanelContainer:
 		portrait.setup(def, int(GameState.active_team), true, true)
 		portrait.clicked.connect(func() -> void:
 			if not SaveManager.is_unit_unlocked(def.id):
-				AudioManager.play_back()
+				AudioManager.play_error()
 				_show_toast("Unlock %s in Unit Collection!" % def.display_name)
 				return
-			AudioManager.play_click()
+			AudioManager.play_unit_select()
 			GameState.selected_unit_id = def.id
 			_canvas.set_tool_mode(BattlefieldCanvas.ToolMode.BRUSH)
 			_refresh_ui()
@@ -526,6 +528,7 @@ func _open_save_modal() -> void:
 	_code_edit.text = FormationCodec.encode_units(_canvas.get_units())
 	_refresh_saved_slots()
 	_save_modal.visible = true
+	AudioManager.play_popup_open()
 
 
 func _refresh_saved_slots() -> void:
@@ -572,13 +575,13 @@ func _refresh_saved_slots() -> void:
 func _on_start_battle_pressed() -> void:
 	if GameState.current_mode == GameState.GameMode.SANDBOX:
 		if _canvas.count_team(GameState.Team.RED) == 0:
-			AudioManager.play_back()
+			AudioManager.play_error()
 			_show_toast("Draw at least 1 unit for your PLAYER ARMY first!")
 			return
 		if _canvas.count_team(GameState.Team.BLUE) == 0:
 			_regenerate_sandbox_ai(false)
 	elif _canvas.count_team(GameState.Team.RED) == 0 or _canvas.count_team(GameState.Team.BLUE) == 0:
-		AudioManager.play_back()
+		AudioManager.play_error()
 		_show_toast("Place at least 1 unit on BOTH Red and Blue teams!")
 		return
 	GameState.battle_seed = int(Time.get_unix_time_from_system()) & 0x7FFFFFFF

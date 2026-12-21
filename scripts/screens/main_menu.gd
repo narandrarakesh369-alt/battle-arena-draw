@@ -41,6 +41,8 @@ func _ready() -> void:
 	add_child(_update_modal)
 
 	_refresh_hud()
+	AudioManager.stop_ambience()
+	AudioManager.play_music(&"main_menu")
 	if UpdateChecker.should_auto_show_popup():
 		call_deferred("_show_pending_update")
 	call_deferred("_start_ui_animations")
@@ -623,7 +625,7 @@ func _open_daily_reward_modal() -> void:
 		_modal_action_btn.pressed.connect(func() -> void:
 			var gift: Dictionary = SaveManager.claim_daily_reward()
 			if bool(gift.get("claimed", false)):
-				AudioManager.play_unlock()
+				AudioManager.play_coins_big()
 				_modal_body.text = "Claimed +%d Coins and +%d Gems!\nCome back tomorrow for your next reward." % [int(gift["coins"]), int(gift["gems"])]
 				_modal_action_btn.visible = false
 				_refresh_hud()
@@ -632,6 +634,7 @@ func _open_daily_reward_modal() -> void:
 		_modal_body.text = "Today's reward has already been claimed.\nPlay Campaign or Custom Battles to earn more coins!"
 		_modal_action_btn.visible = false
 	_modal_layer.visible = true
+	AudioManager.play_popup_open()
 	_pop_modal_card()
 
 
@@ -649,6 +652,7 @@ func _open_leaderboard_modal() -> void:
 		CampaignPresets.get_campaign_stage_count(),
 	]
 	_modal_layer.visible = true
+	AudioManager.play_popup_open()
 	_pop_modal_card()
 
 
@@ -658,6 +662,7 @@ func _open_how_to_play_modal() -> void:
 	_modal_action_btn.visible = false
 	_modal_body.text = "1. Pick a mode (Play, Campaign, or Sandbox).\n2. Select a warrior portrait at the bottom.\n3. Draw with your finger on the battlefield to spawn Red (left) and Blue (right) armies.\n4. Use Brush Size, Eraser, Undo/Redo, and Save/Load to craft formations.\n5. Press START to watch the automatic clash with battle sounds & speed controls!"
 	_modal_layer.visible = true
+	AudioManager.play_popup_open()
 	_pop_modal_card()
 
 
