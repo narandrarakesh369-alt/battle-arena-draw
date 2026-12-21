@@ -6,8 +6,8 @@ extends Node
 signal check_finished(status: StringName, info: Dictionary)
 signal update_available(info: Dictionary)
 
-const APP_VERSION_CODE: int = 2
-const APP_VERSION_NAME: String = "0.3.0"
+const APP_VERSION_CODE: int = 3
+const APP_VERSION_NAME: String = "0.4.0"
 const MANIFEST_URL: String = "https://battle-arena-draw-updates.vercel.app/version.json"
 const REQUEST_TIMEOUT_SECONDS: float = 6.0
 
