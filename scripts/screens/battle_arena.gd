@@ -1,12 +1,14 @@
 extends Control
-## Live Battle Arena Screen (Phase 5).
+## Live Battle Arena Screen (medieval ComicUI parchment & gold theme).
 ## Hosts BattleSimulation + BattleView with live team HP bars, unit counters,
-## pause/resume, speed controls, restart, deterministic replay, and victory overlay.
+## pause/resume, speed controls, SFX toggle, restart, deterministic replay,
+## subtle heavy-hit micro-shake, and a gold-framed Victory overlay with MVP portrait.
 
 var _sim: BattleSimulation = null
 var _view: BattleView = null
 var _speed_index: int = 1
 var _started: bool = false
+var _last_shake_ms: int = -9999
 
 var _red_count_lbl: Label
 var _blue_count_lbl: Label
@@ -18,15 +20,17 @@ var _speed_btn: Button
 var _sound_btn: Button
 var _results_btn: Button
 var _overlay: Control
+var _overlay_banner: PanelContainer
 var _overlay_title: Label
 var _overlay_sub: Label
+var _overlay_mvp_slot: CenterContainer
 var _overlay_next_btn: Button
 var _seed_lbl: Label
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(BattlefieldBackdrop.new())
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ComicUI.add_valley_backdrop(self, 0.06)
 
 	# Resolve default speed from settings
 	var default_spd: float = float(SaveManager.get_setting("default_battle_speed", 1.0))
@@ -41,15 +45,15 @@ func _ready() -> void:
 		GameState.draft_units = CampaignPresets.get_balanced_skirmish()
 
 	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	add_child(margin)
 
 	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 6)
 	margin.add_child(col)
 
 	col.add_child(_build_top_hud())
@@ -79,7 +83,7 @@ func _start_simulation(seed_val: int, replay_flag: bool) -> void:
 	_sim.speed_multiplier = GameState.rules.default_speed_options[_speed_index]
 	_sim.counts_changed.connect(_on_counts_changed)
 	_sim.battle_finished.connect(_on_battle_finished)
-	_sim.sound_event.connect(func(ev: StringName) -> void: AudioManager.play_battle_event(ev))
+	_sim.sound_event.connect(_on_sim_sound_event)
 	_sim.setup(GameState.draft_units, _view.size, GameState.rules, GameState.battle_seed)
 	AudioManager.play_battle_event(&"start")
 
@@ -95,22 +99,37 @@ func _start_simulation(seed_val: int, replay_flag: bool) -> void:
 	_view.queue_redraw()
 
 
+func _on_sim_sound_event(ev: StringName) -> void:
+	AudioManager.play_battle_event(ev)
+	# Subtle throttled micro-shake on heavy impacts so clashes feel punchy
+	if ev == &"heavy_hit" and _view != null and not _sim.is_finished:
+		var now_ms: int = Time.get_ticks_msec()
+		if now_ms - _last_shake_ms >= 480:
+			_last_shake_ms = now_ms
+			Tweens2D.add_shake(create_tween(), _view, {"range": 2.2, "duration": 0.14, "intval": 0.03, "decay": 0.80})
+
+
 func _build_top_hud() -> PanelContainer:
 	var bar: PanelContainer = PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 14, 2, 4))
+	bar.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 16, 3, 5, 10, 6))
 
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 8)
 	bar.add_child(row)
 
-	var edit_btn: Button = Button.new()
-	edit_btn.text = "← Back"
-	UITheme.style_secondary_button(edit_btn, 14, 10, Vector2(92, 40))
-	UITheme.attach_tap_feedback(edit_btn)
-	edit_btn.pressed.connect(func() -> void: SceneRouter.go_back())
-	row.add_child(edit_btn)
+	var back_btn: Button = ComicUI.make_back_button(func() -> void: SceneRouter.go_back())
+	back_btn.custom_minimum_size = Vector2(94, 40)
+	row.add_child(back_btn)
 
-	# Red team counter + HP bar
+	# Red team emblem + counter + HP bar
+	var red_ico: TextureRect = TextureRect.new()
+	red_ico.texture = load("res://assets/sprites/icon_spartan.png") as Texture2D
+	red_ico.custom_minimum_size = Vector2(30, 30)
+	red_ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	red_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	red_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(red_ico)
+
 	var red_box: VBoxContainer = VBoxContainer.new()
 	red_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	red_box.add_theme_constant_override("separation", 3)
@@ -123,30 +142,31 @@ func _build_top_hud() -> PanelContainer:
 	red_box.add_child(_red_count_lbl)
 
 	var red_track: Panel = Panel.new()
-	red_track.custom_minimum_size = Vector2(0, 8)
+	red_track.custom_minimum_size = Vector2(0, 12)
+	red_track.clip_contents = true
 	var rts: StyleBoxFlat = StyleBoxFlat.new()
-	rts.bg_color = Color(0.95, 0.87, 0.87, 1.0)
-	rts.set_corner_radius_all(4)
+	rts.bg_color = Color(0.24, 0.14, 0.14, 0.90)
+	rts.border_color = ComicUI.INK
+	rts.set_border_width_all(2)
+	rts.set_corner_radius_all(6)
 	red_track.add_theme_stylebox_override("panel", rts)
 	red_box.add_child(red_track)
 
 	_red_hp_fill = ColorRect.new()
-	_red_hp_fill.color = UITheme.ACCENT_RED
+	_red_hp_fill.color = Color(0.92, 0.22, 0.18, 1.0)
 	_red_hp_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	_red_hp_fill.anchor_right = 1.0
-	_red_hp_fill.offset_right = 0.0
-	_red_hp_fill.offset_bottom = 0.0
+	_red_hp_fill.offset_left = 2.0
+	_red_hp_fill.offset_top = 2.0
+	_red_hp_fill.offset_right = -2.0
+	_red_hp_fill.offset_bottom = -2.0
 	red_track.add_child(_red_hp_fill)
 
-	# Timer center pill
+	# Timer center navy pill
 	var timer_pill: PanelContainer = PanelContainer.new()
-	timer_pill.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_SUBTLE, UITheme.BORDER_LIGHT, 12, 1, 0))
-	_timer_lbl = Label.new()
-	_timer_lbl.text = "00.0s"
+	timer_pill.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.NAVY_DARK, ComicUI.GOLD_BORDER, 14, 2, 3, 12, 4))
+	_timer_lbl = ComicUI.outlined_label("00.0s", 17, Color(1.0, 0.92, 0.56, 1.0), 3)
 	_timer_lbl.custom_minimum_size = Vector2(64, 0)
-	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_timer_lbl.add_theme_font_size_override("font_size", 16)
-	_timer_lbl.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
 	timer_pill.add_child(_timer_lbl)
 	row.add_child(timer_pill)
 
@@ -164,26 +184,37 @@ func _build_top_hud() -> PanelContainer:
 	blue_box.add_child(_blue_count_lbl)
 
 	var blue_track: Panel = Panel.new()
-	blue_track.custom_minimum_size = Vector2(0, 8)
+	blue_track.custom_minimum_size = Vector2(0, 12)
+	blue_track.clip_contents = true
 	var bts: StyleBoxFlat = StyleBoxFlat.new()
-	bts.bg_color = Color(0.86, 0.91, 0.98, 1.0)
-	bts.set_corner_radius_all(4)
+	bts.bg_color = Color(0.12, 0.16, 0.28, 0.90)
+	bts.border_color = ComicUI.INK
+	bts.set_border_width_all(2)
+	bts.set_corner_radius_all(6)
 	blue_track.add_theme_stylebox_override("panel", bts)
 	blue_box.add_child(blue_track)
 
 	_blue_hp_fill = ColorRect.new()
-	_blue_hp_fill.color = UITheme.ACCENT_BLUE
+	_blue_hp_fill.color = Color(0.16, 0.50, 0.96, 1.0)
 	_blue_hp_fill.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	_blue_hp_fill.anchor_left = 0.0
-	_blue_hp_fill.offset_left = 0.0
-	_blue_hp_fill.offset_bottom = 0.0
+	_blue_hp_fill.offset_left = 2.0
+	_blue_hp_fill.offset_top = 2.0
+	_blue_hp_fill.offset_right = -2.0
+	_blue_hp_fill.offset_bottom = -2.0
 	blue_track.add_child(_blue_hp_fill)
 
+	var blue_ico: TextureRect = TextureRect.new()
+	blue_ico.texture = load("res://assets/sprites/menu_helmet.png") as Texture2D
+	blue_ico.custom_minimum_size = Vector2(28, 28)
+	blue_ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	blue_ico.modulate = Color(0.16, 0.48, 0.96, 1.0)
+	blue_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	blue_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(blue_ico)
+
 	# Controls
-	_pause_btn = Button.new()
-	_pause_btn.text = "Pause"
-	UITheme.style_secondary_button(_pause_btn, 14, 10, Vector2(88, 40))
-	UITheme.attach_tap_feedback(_pause_btn)
+	_pause_btn = ComicUI.make_glossy_button("Pause", Color(0.95, 0.89, 0.76, 1.0), ComicUI.INK, 14, 14, Vector2(82, 40))
 	_pause_btn.pressed.connect(func() -> void:
 		if _sim == null:
 			return
@@ -193,10 +224,7 @@ func _build_top_hud() -> PanelContainer:
 	)
 	row.add_child(_pause_btn)
 
-	_speed_btn = Button.new()
-	_speed_btn.text = "%.1fx" % GameState.rules.default_speed_options[_speed_index]
-	UITheme.style_secondary_button(_speed_btn, 14, 10, Vector2(68, 40))
-	UITheme.attach_tap_feedback(_speed_btn)
+	_speed_btn = ComicUI.make_glossy_button("%.1fx" % GameState.rules.default_speed_options[_speed_index], Color(0.16, 0.44, 0.86, 1.0), Color.WHITE, 14, 14, Vector2(64, 40))
 	_speed_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_speed_index = (_speed_index + 1) % GameState.rules.default_speed_options.size()
@@ -207,10 +235,8 @@ func _build_top_hud() -> PanelContainer:
 	)
 	row.add_child(_speed_btn)
 
-	_sound_btn = Button.new()
+	_sound_btn = ComicUI.make_glossy_button("SFX ON", Color(0.24, 0.66, 0.34, 1.0), Color.WHITE, 12, 14, Vector2(70, 40))
 	_update_sound_btn()
-	UITheme.style_secondary_button(_sound_btn, 13, 10, Vector2(66, 40))
-	UITheme.attach_tap_feedback(_sound_btn)
 	_sound_btn.pressed.connect(func() -> void:
 		var enabled: bool = bool(SaveManager.get_setting("sfx_enabled", true))
 		SaveManager.set_setting("sfx_enabled", not enabled)
@@ -220,10 +246,7 @@ func _build_top_hud() -> PanelContainer:
 	)
 	row.add_child(_sound_btn)
 
-	var restart_btn: Button = Button.new()
-	restart_btn.text = "Restart"
-	UITheme.style_secondary_button(restart_btn, 14, 10, Vector2(84, 40))
-	UITheme.attach_tap_feedback(restart_btn)
+	var restart_btn: Button = ComicUI.make_glossy_button("Restart", Color(0.84, 0.42, 0.14, 1.0), Color.WHITE, 14, 14, Vector2(82, 40))
 	restart_btn.pressed.connect(func() -> void:
 		AudioManager.play_confirm()
 		_pause_btn.text = "Pause"
@@ -231,10 +254,7 @@ func _build_top_hud() -> PanelContainer:
 	)
 	row.add_child(restart_btn)
 
-	_results_btn = Button.new()
-	_results_btn.text = "Results →"
-	UITheme.style_button(_results_btn, UITheme.ACCENT_DARK, Color.WHITE, 14, 10, Vector2(104, 40))
-	UITheme.attach_tap_feedback(_results_btn)
+	_results_btn = ComicUI.make_glossy_button("Results →", Color(0.98, 0.76, 0.14, 1.0), ComicUI.INK, 14, 14, Vector2(102, 40))
 	_results_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		SceneRouter.go_to(SceneRouter.Screen.RESULTS)
@@ -248,12 +268,7 @@ func _build_arena_frame() -> PanelContainer:
 	var frame: PanelContainer = PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var fs: StyleBoxFlat = UITheme.make_panel_style(Color.WHITE, UITheme.BORDER_LIGHT, 18, 2, 8)
-	fs.content_margin_left = 4
-	fs.content_margin_right = 4
-	fs.content_margin_top = 4
-	fs.content_margin_bottom = 4
-	frame.add_theme_stylebox_override("panel", fs)
+	frame.add_theme_stylebox_override("panel", ComicUI.make_style(Color(0.32, 0.28, 0.24, 1.0), ComicUI.GOLD_BORDER, 16, 4, 8, 5, 5))
 
 	_view = BattleView.new()
 	_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -264,19 +279,21 @@ func _build_arena_frame() -> PanelContainer:
 
 func _build_bottom_bar() -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+
+	var seed_pill: PanelContainer = PanelContainer.new()
+	seed_pill.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.NAVY_DARK, ComicUI.INK, 12, 2, 2, 12, 4))
 	_seed_lbl = Label.new()
 	_seed_lbl.add_theme_font_size_override("font_size", 13)
-	_seed_lbl.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
-	row.add_child(_seed_lbl)
+	_seed_lbl.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88, 1.0))
+	seed_pill.add_child(_seed_lbl)
+	row.add_child(seed_pill)
 
 	var spacer: Control = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 
-	var menu_btn: Button = Button.new()
-	menu_btn.text = "Main Menu"
-	UITheme.style_secondary_button(menu_btn, 13, 10, Vector2(114, 34))
-	UITheme.attach_tap_feedback(menu_btn)
+	var menu_btn: Button = ComicUI.make_glossy_button("Main Menu", Color(0.95, 0.89, 0.76, 1.0), ComicUI.INK, 13, 12, Vector2(114, 34))
 	menu_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		SceneRouter.replace_with(SceneRouter.Screen.MAIN_MENU)
@@ -287,37 +304,40 @@ func _build_bottom_bar() -> HBoxContainer:
 
 func _build_victory_overlay() -> void:
 	_overlay = ColorRect.new()
-	_overlay.color = Color(0.08, 0.12, 0.20, 0.36)
-	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.color = Color(0.06, 0.08, 0.14, 0.56)
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.visible = false
 	add_child(_overlay)
 
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.name = "VictoryCard"
-	card.custom_minimum_size = Vector2(520, 0)
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BG_PANEL, UITheme.BORDER_LIGHT, 24, 2, 16))
+	card.custom_minimum_size = Vector2(560, 0)
+	card.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 22, 5, 16, 28, 22))
 	center.add_child(card)
 
 	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
+	col.add_theme_constant_override("separation", 12)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(col)
 
-	_overlay_title = Label.new()
-	_overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_overlay_title.add_theme_font_size_override("font_size", 34)
-	_overlay_title.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
-	col.add_child(_overlay_title)
+	_overlay_banner = ComicUI.make_ribbon_banner("Battle Complete", ComicUI.CRIMSON, 420.0, 28)
+	_overlay_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_overlay_title = _overlay_banner.get_child(0) as Label
+	col.add_child(_overlay_banner)
+
+	_overlay_mvp_slot = CenterContainer.new()
+	_overlay_mvp_slot.custom_minimum_size = Vector2(0, 74)
+	col.add_child(_overlay_mvp_slot)
 
 	_overlay_sub = Label.new()
 	_overlay_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_overlay_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_overlay_sub.add_theme_font_size_override("font_size", 16)
-	_overlay_sub.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
+	_overlay_sub.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
 	col.add_child(_overlay_sub)
 
 	var row1: HBoxContainer = HBoxContainer.new()
@@ -325,20 +345,14 @@ func _build_victory_overlay() -> void:
 	row1.add_theme_constant_override("separation", 12)
 	col.add_child(row1)
 
-	var stats_btn: Button = Button.new()
-	stats_btn.text = "View Stats"
-	UITheme.style_button(stats_btn, UITheme.ACCENT_BLUE, Color.WHITE, 16, 12, Vector2(150, 48))
-	UITheme.attach_tap_feedback(stats_btn)
+	var stats_btn: Button = ComicUI.make_glossy_button("View Stats", Color(0.16, 0.44, 0.88, 1.0), Color.WHITE, 16, 16, Vector2(150, 46))
 	stats_btn.pressed.connect(func() -> void:
 		AudioManager.play_confirm()
 		SceneRouter.go_to(SceneRouter.Screen.RESULTS)
 	)
 	row1.add_child(stats_btn)
 
-	var replay_btn: Button = Button.new()
-	replay_btn.text = "Replay"
-	UITheme.style_secondary_button(replay_btn, 16, 12, Vector2(124, 48))
-	UITheme.attach_tap_feedback(replay_btn)
+	var replay_btn: Button = ComicUI.make_glossy_button("Replay", Color(0.95, 0.89, 0.76, 1.0), ComicUI.INK, 16, 16, Vector2(124, 46))
 	replay_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_pause_btn.text = "Pause"
@@ -346,20 +360,14 @@ func _build_victory_overlay() -> void:
 	)
 	row1.add_child(replay_btn)
 
-	var edit_btn: Button = Button.new()
-	edit_btn.text = "Edit Armies"
-	UITheme.style_secondary_button(edit_btn, 16, 12, Vector2(140, 48))
-	UITheme.attach_tap_feedback(edit_btn)
+	var edit_btn: Button = ComicUI.make_glossy_button("Edit Armies", Color(0.84, 0.42, 0.14, 1.0), Color.WHITE, 16, 16, Vector2(140, 46))
 	edit_btn.pressed.connect(func() -> void:
 		AudioManager.play_back()
 		SceneRouter.go_to(SceneRouter.Screen.ARMY_EDITOR, false)
 	)
 	row1.add_child(edit_btn)
 
-	_overlay_next_btn = Button.new()
-	_overlay_next_btn.text = "Next Campaign Stage ▶"
-	UITheme.style_button(_overlay_next_btn, UITheme.ACCENT_GREEN, Color.WHITE, 16, 12, Vector2(0, 48))
-	UITheme.attach_tap_feedback(_overlay_next_btn)
+	_overlay_next_btn = ComicUI.make_glossy_button("Next Campaign Stage ▶", Color(0.18, 0.66, 0.28, 1.0), Color.WHITE, 17, 16, Vector2(0, 48))
 	_overlay_next_btn.pressed.connect(func() -> void:
 		AudioManager.play_confirm()
 		var next_stage: int = mini(CampaignPresets.get_campaign_stage_count() - 1, GameState.campaign_level_index + 1)
@@ -398,13 +406,34 @@ func _on_battle_finished(result: Dictionary) -> void:
 		AudioManager.play_battle_event(&"loss")
 	else:
 		AudioManager.play_battle_event(&"victory")
+
 	_overlay_title.text = String(result.get("headline", "Battle Complete"))
+	var banner_bg: Color = Color(0.32, 0.30, 0.28, 1.0)
 	if winner == int(GameState.Team.RED):
-		_overlay_title.add_theme_color_override("font_color", UITheme.ACCENT_RED_DARK)
+		banner_bg = ComicUI.CRIMSON
 	elif winner == int(GameState.Team.BLUE):
-		_overlay_title.add_theme_color_override("font_color", UITheme.ACCENT_BLUE_DARK)
-	else:
-		_overlay_title.add_theme_color_override("font_color", UITheme.TEXT_PRIMARY)
+		banner_bg = Color(0.12, 0.36, 0.80, 1.0)
+	_overlay_banner.add_theme_stylebox_override("panel", ComicUI.make_style(banner_bg, ComicUI.GOLD_BORDER, 16, 4, 6, 26, 6))
+
+	# Show live chibi MVP warrior portrait
+	for child in _overlay_mvp_slot.get_children():
+		child.queue_free()
+	var mvp_id: StringName = StringName(result.get("mvp_unit_id", &"infantry"))
+	var mvp_team: int = int(result.get("mvp_team", maxi(0, winner)))
+	var mvp_def: UnitDefinition = UnitCatalog.get_by_id(mvp_id)
+	if mvp_def == null:
+		mvp_def = UnitCatalog.get_by_id(&"infantry")
+	if mvp_def != null:
+		var mvp_wrap: HBoxContainer = HBoxContainer.new()
+		mvp_wrap.add_theme_constant_override("separation", 10)
+		mvp_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+		var portrait: UnitPortrait = UnitPortrait.new()
+		portrait.custom_minimum_size = Vector2(76, 76)
+		portrait.setup(mvp_def, mvp_team, false, false)
+		mvp_wrap.add_child(portrait)
+		var badge_lbl: Label = ComicUI.outlined_label("MVP", 22, Color(1.0, 0.82, 0.16, 1.0), 4)
+		mvp_wrap.add_child(badge_lbl)
+		_overlay_mvp_slot.add_child(mvp_wrap)
 
 	var coins: int = int(result.get("coins_earned", 0))
 	var mvp: String = String(result.get("mvp_unit", "—"))

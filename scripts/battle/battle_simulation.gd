@@ -486,6 +486,7 @@ func _finish_battle(winner: int) -> void:
 	var red_kills: int = 0
 	var blue_kills: int = 0
 	var mvp_name: String = "—"
+	var mvp_id: StringName = &"infantry"
 	var mvp_dmg: float = -1.0
 	var mvp_team: int = 0
 	var class_stats: Dictionary = {}
@@ -509,6 +510,7 @@ func _finish_battle(winner: int) -> void:
 		if u.damage_dealt > mvp_dmg:
 			mvp_dmg = u.damage_dealt
 			mvp_name = u.def.display_name
+			mvp_id = u.def.id
 			mvp_team = u.team
 
 	var is_campaign: bool = GameState.current_mode == GameState.GameMode.CAMPAIGN
@@ -554,6 +556,7 @@ func _finish_battle(winner: int) -> void:
 		"red_damage": int(round(red_dmg)),
 		"blue_damage": int(round(blue_dmg)),
 		"mvp_unit": mvp_name,
+		"mvp_unit_id": String(mvp_id),
 		"mvp_damage": int(round(maxf(0.0, mvp_dmg))),
 		"mvp_team": mvp_team,
 		"class_stats": class_stats,
