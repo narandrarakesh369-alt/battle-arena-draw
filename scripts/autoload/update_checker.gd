@@ -14,6 +14,7 @@ const REQUEST_TIMEOUT_SECONDS: float = 6.0
 var latest_info: Dictionary = {}
 var is_checking: bool = false
 var last_status: StringName = &"idle"  # &"idle", &"checking", &"up_to_date", &"update_available", &"offline"
+var popup_dismissed_version: int = 0
 
 var _http: HTTPRequest
 
@@ -51,6 +52,14 @@ func has_update() -> bool:
 	return not latest_info.is_empty() and int(latest_info.get("version_code", 0)) > APP_VERSION_CODE
 
 
+func should_auto_show_popup() -> bool:
+	return has_update() and int(latest_info.get("version_code", 0)) > popup_dismissed_version
+
+
+func dismiss_popup() -> void:
+	popup_dismissed_version = maxi(popup_dismissed_version, int(latest_info.get("version_code", 0)))
+
+
 func open_download_url() -> void:
 	var url: String = String(latest_info.get("download_url", ""))
 	if url.begins_with("https://"):
@@ -58,6 +67,7 @@ func open_download_url() -> void:
 
 
 ## Pure manifest parser (easy to unit test without network access).
+## Supports optional `notes_list` (Array of Strings) and `size_mb` (float/String).
 func parse_manifest(body_text: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(body_text)
 	if typeof(parsed) != TYPE_DICTIONARY:
@@ -70,11 +80,30 @@ func parse_manifest(body_text: String) -> Dictionary:
 		return {}
 	if not dl_url.begins_with("https://"):
 		dl_url = ""
+	var notes_str: String = String(d.get("notes", "")).strip_edges()
+	var notes_list: Array[String] = []
+	var raw_list: Variant = d.get("notes_list", null)
+	if typeof(raw_list) == TYPE_ARRAY:
+		for item in (raw_list as Array):
+			var line: String = String(item).strip_edges()
+			if not line.is_empty():
+				notes_list.append(line)
+	if notes_list.is_empty() and not notes_str.is_empty():
+		var normalized: String = notes_str.replace("•", "\n").replace(";", "\n")
+		var parts: PackedStringArray = normalized.split("\n", false)
+		if parts.size() == 1 and parts[0].contains(", "):
+			parts = parts[0].split(", ", false)
+		for p in parts:
+			var clean: String = p.strip_edges().trim_prefix("-").strip_edges()
+			if not clean.is_empty():
+				notes_list.append(clean)
 	return {
 		"version_code": remote_code,
 		"version_name": remote_name,
 		"download_url": dl_url,
-		"notes": String(d.get("notes", "")).strip_edges(),
+		"notes": notes_str,
+		"notes_list": notes_list,
+		"size_mb": float(d.get("size_mb", 0.0)),
 	}
 
 

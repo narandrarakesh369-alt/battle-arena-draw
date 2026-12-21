@@ -23,6 +23,7 @@ var _modal_layer: Control
 var _modal_title: Label
 var _modal_body: Label
 var _modal_action_btn: Button
+var _update_modal: UpdateModal
 
 
 func _ready() -> void:
@@ -36,12 +37,26 @@ func _ready() -> void:
 	_build_center_logo_and_buttons()
 	_build_bottom_bar()
 	_build_info_modal()
+	_update_modal = UpdateModal.new()
+	add_child(_update_modal)
 
 	_refresh_hud()
+	if UpdateChecker.should_auto_show_popup():
+		call_deferred("_show_pending_update")
 	call_deferred("_start_ui_animations")
 
 
+func _exit_tree() -> void:
+	if UpdateChecker.update_available.is_connected(_on_update_available):
+		UpdateChecker.update_available.disconnect(_on_update_available)
+
+
 func on_back_requested() -> bool:
+	if _update_modal != null and _update_modal.visible:
+		AudioManager.play_back()
+		UpdateChecker.dismiss_popup()
+		_update_modal.visible = false
+		return true
 	if _modal_layer != null and _modal_layer.visible:
 		AudioManager.play_back()
 		_modal_layer.visible = false
@@ -496,7 +511,10 @@ func _build_bottom_bar() -> void:
 	UITheme.attach_tap_feedback(_update_btn)
 	_update_btn.pressed.connect(func() -> void:
 		AudioManager.play_confirm()
-		UpdateChecker.open_download_url()
+		if _update_modal != null and UpdateChecker.has_update():
+			_update_modal.show_update(UpdateChecker.latest_info)
+		else:
+			UpdateChecker.open_download_url()
 	)
 	right.add_child(_update_btn)
 
@@ -720,8 +738,14 @@ func _refresh_hud() -> void:
 		_daily_badge.visible = SaveManager.can_claim_daily_reward()
 
 
+func _show_pending_update() -> void:
+	if _update_modal != null and UpdateChecker.should_auto_show_popup():
+		_on_update_available(UpdateChecker.latest_info)
+
+
 func _on_update_available(info: Dictionary) -> void:
-	if _update_btn == null:
-		return
-	_update_btn.text = "Update v%s ↓" % String(info.get("version_name", ""))
-	_update_btn.visible = true
+	if _update_btn != null:
+		_update_btn.text = "Update v%s ↓" % String(info.get("version_name", ""))
+		_update_btn.visible = true
+	if _update_modal != null and UpdateChecker.should_auto_show_popup():
+		_update_modal.show_update(info)

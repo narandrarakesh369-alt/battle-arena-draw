@@ -6,6 +6,7 @@ var _max_units_label: Label
 var _speed_buttons: Dictionary = {}
 var _update_status_label: Label
 var _update_dl_btn: Button
+var _update_modal: UpdateModal
 
 
 func _ready() -> void:
@@ -58,6 +59,8 @@ func _ready() -> void:
 	list.add_child(_build_update_row())
 
 	root_col.add_child(_build_footer())
+	_update_modal = UpdateModal.new()
+	add_child(_update_modal)
 
 
 func _build_header() -> HBoxContainer:
@@ -329,7 +332,10 @@ func _build_update_row() -> HBoxContainer:
 	_update_dl_btn.visible = UpdateChecker.has_update()
 	_update_dl_btn.pressed.connect(func() -> void:
 		AudioManager.play_confirm()
-		UpdateChecker.open_download_url()
+		if _update_modal != null and UpdateChecker.has_update():
+			_update_modal.show_update(UpdateChecker.latest_info)
+		else:
+			UpdateChecker.open_download_url()
 	)
 	row.add_child(_update_dl_btn)
 
@@ -350,6 +356,20 @@ func _divider() -> ColorRect:
 	return d
 
 
+func _exit_tree() -> void:
+	if UpdateChecker.check_finished.is_connected(_on_update_check_finished):
+		UpdateChecker.check_finished.disconnect(_on_update_check_finished)
+
+
+func on_back_requested() -> bool:
+	if _update_modal != null and _update_modal.visible:
+		AudioManager.play_back()
+		UpdateChecker.dismiss_popup()
+		_update_modal.visible = false
+		return true
+	return false
+
+
 func _on_update_check_finished(status: StringName, info: Dictionary) -> void:
 	if _update_status_label == null:
 		return
@@ -357,6 +377,8 @@ func _on_update_check_finished(status: StringName, info: Dictionary) -> void:
 		&"update_available":
 			_update_status_label.text = "Update v%s available! %s" % [String(info.get("version_name", "")), String(info.get("notes", ""))]
 			_update_dl_btn.visible = true
+			if _update_modal != null:
+				_update_modal.show_update(info)
 		&"up_to_date":
 			_update_status_label.text = "You are on the latest version (v%s)." % UpdateChecker.APP_VERSION_NAME
 			_update_dl_btn.visible = false
