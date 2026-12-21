@@ -48,8 +48,6 @@ func _ready() -> void:
 	list.add_child(_divider())
 	list.add_child(_build_toggle_row("♫", Color(0.56, 0.18, 0.80), "Haptic Feedback", "Vibrate gently on mobile button taps and drawing.", "haptics_enabled", true))
 	list.add_child(_divider())
-	list.add_child(_build_toggle_row("▦", Color(0.14, 0.46, 0.88), "Show Battlefield Grid", "Display the light tactical alignment grid in the editor.", "show_grid", true))
-	list.add_child(_divider())
 	list.add_child(_build_toggle_row("♥", Color(0.84, 0.16, 0.24), "Show Unit Health Bars", "Display compact health bars above damaged units.", "show_health_bars", true))
 	list.add_child(_divider())
 	list.add_child(_build_max_units_row())

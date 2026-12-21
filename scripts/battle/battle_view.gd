@@ -5,7 +5,7 @@ extends Control
 ## pooled projectiles with trails, and pooled combat VFX at 60 FPS.
 
 var simulation: BattleSimulation = null
-var show_grid: bool = true
+var show_grid: bool = false
 var show_health_bars: bool = true
 var _draw_order: Array[BattleUnit] = []
 var _hit_spark_tex: Texture2D = null
@@ -19,12 +19,12 @@ const SPARK_FRAME_H: float = 80.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	show_grid = bool(SaveManager.get_setting("show_grid", true))
+	show_grid = false
 	show_health_bars = bool(SaveManager.get_setting("show_health_bars", true))
 	if ResourceLoader.exists("res://assets/vfx/impacts-hit-spark/impacts-hit-spark.png"):
 		_hit_spark_tex = load("res://assets/vfx/impacts-hit-spark/impacts-hit-spark.png") as Texture2D
 	SaveManager.settings_changed.connect(func() -> void:
-		show_grid = bool(SaveManager.get_setting("show_grid", true))
+		show_grid = false
 		show_health_bars = bool(SaveManager.get_setting("show_health_bars", true))
 	)
 
@@ -34,7 +34,7 @@ func _draw() -> void:
 	if s.x <= 2.0 or s.y <= 2.0:
 		return
 
-	ComicUI.draw_arena_floor(self, s, show_grid, 0.40)
+	ComicUI.draw_arena_floor(self, s, false, 0.40)
 
 	if simulation == null:
 		return

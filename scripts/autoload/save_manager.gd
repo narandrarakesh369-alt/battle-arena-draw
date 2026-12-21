@@ -28,7 +28,7 @@ func _default_save_data() -> Dictionary:
 		"settings": {
 			"sfx_enabled": true,
 			"haptics_enabled": true,
-			"show_grid": true,
+			"show_grid": false,
 			"show_health_bars": true,
 			"max_units_per_team": 50,
 			"default_battle_speed": 1.0,

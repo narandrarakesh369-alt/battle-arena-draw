@@ -21,7 +21,7 @@ const MAX_UNDO_STEPS: int = 60
 
 var tool_mode: ToolMode = ToolMode.BRUSH
 var brush_size: float = 36.0
-var show_grid: bool = true
+var show_grid: bool = false
 
 var _units: Array[Dictionary] = []
 var _undo_stack: Array = []
@@ -48,9 +48,9 @@ func _ready() -> void:
 	clip_contents = true
 	_rng.randomize()
 	brush_size = GameState.rules.default_brush_size
-	show_grid = bool(SaveManager.get_setting("show_grid", true))
+	show_grid = false
 	SaveManager.settings_changed.connect(func() -> void:
-		show_grid = bool(SaveManager.get_setting("show_grid", true))
+		show_grid = false
 		queue_redraw()
 	)
 	mouse_exited.connect(func() -> void:
@@ -389,7 +389,7 @@ func _draw() -> void:
 		return
 
 	var divider_alpha: float = 0.88 if ArmyUnitSpawner.is_divider_enforced(GameState.current_mode, GameState.rules) else 0.38
-	ComicUI.draw_arena_floor(self, s, show_grid, divider_alpha)
+	ComicUI.draw_arena_floor(self, s, false, divider_alpha)
 
 	# Active stroke painted trail preview
 	if _is_drawing and _stroke_trail.size() >= 2 and tool_mode == ToolMode.BRUSH:
