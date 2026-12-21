@@ -1,131 +1,224 @@
 extends Node
-## Lightweight pooled procedural SFX manager (autoload: AudioManager).
-## Generates tactile UI tones AND dynamic battle sound effects in memory
-## with zero external copyrighted audio files.
-## Uses per-sound rate-limiting so 100-unit clashes stay crisp and balanced.
+## Pooled Shuffle-Bag SFX Manager (autoload: AudioManager).
+## Uses real CC0-1.0 Kenney.nl OGG sound effects from res://assets/audio/sfx/
+## (indexed via Mcamento8/open-game-sfx-index) with graceful procedural WAV fallback.
+##
+## Features (inspired by MIT godot-shuffle-sfx):
+## - Shuffled multi-variant playback that never repeats the same clip back-to-back
+## - Reserved voices for UI & victory/start cues so combat never steals them
+## - Per-event cooldowns & subtle pitch variation for crisp 100-unit clashes
 
-const POOL_SIZE: int = 14
+const COMBAT_POOL_SIZE: int = 12
+const RESERVED_POOL_SIZE: int = 3
 const SAMPLE_RATE: int = 22050
 
-var _players: Array[AudioStreamPlayer] = []
-var _next_index: int = 0
-var _last_play_ms: Dictionary = {}
+const SFX_FILES: Dictionary = {
+	&"melee_hit": [
+		"res://assets/audio/sfx/melee_hit_0.ogg",
+		"res://assets/audio/sfx/melee_hit_1.ogg",
+		"res://assets/audio/sfx/melee_hit_2.ogg",
+		"res://assets/audio/sfx/melee_hit_3.ogg",
+	],
+	&"heavy_hit": [
+		"res://assets/audio/sfx/heavy_hit_0.ogg",
+		"res://assets/audio/sfx/heavy_hit_1.ogg",
+		"res://assets/audio/sfx/heavy_hit_2.ogg",
+	],
+	&"shield_block": [
+		"res://assets/audio/sfx/shield_block_0.ogg",
+		"res://assets/audio/sfx/shield_block_1.ogg",
+		"res://assets/audio/sfx/shield_block_2.ogg",
+	],
+	&"bow_shot": [
+		"res://assets/audio/sfx/bow_shot_0.ogg",
+		"res://assets/audio/sfx/bow_shot_1.ogg",
+		"res://assets/audio/sfx/bow_shot_2.ogg",
+	],
+	&"defeat": [
+		"res://assets/audio/sfx/defeat_0.ogg",
+		"res://assets/audio/sfx/defeat_1.ogg",
+		"res://assets/audio/sfx/defeat_2.ogg",
+	],
+	&"click": [
+		"res://assets/audio/sfx/click_0.ogg",
+		"res://assets/audio/sfx/click_1.ogg",
+	],
+	&"confirm": [
+		"res://assets/audio/sfx/confirm_0.ogg",
+		"res://assets/audio/sfx/confirm_1.ogg",
+	],
+	&"back": [
+		"res://assets/audio/sfx/back_0.ogg",
+		"res://assets/audio/sfx/back_1.ogg",
+	],
+	&"start": [
+		"res://assets/audio/sfx/start_0.ogg",
+	],
+	&"unlock": [
+		"res://assets/audio/sfx/unlock_0.ogg",
+	],
+	&"victory": [
+		"res://assets/audio/sfx/victory_0.ogg",
+	],
+}
+
+var _combat_players: Array[AudioStreamPlayer] = []
+var _reserved_players: Array[AudioStreamPlayer] = []
+var _next_combat_idx: int = 0
+var _next_reserved_idx: int = 0
+
+var _banks: Dictionary = {}          # StringName -> Array[AudioStream]
+var _shuffle_bags: Dictionary = {}   # StringName -> Array[int]
+var _last_variant: Dictionary = {}   # StringName -> int
+var _last_play_ms: Dictionary = {}   # StringName -> int
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
-# UI tones
-var _click_stream: AudioStreamWAV
-var _confirm_stream: AudioStreamWAV
-var _back_stream: AudioStreamWAV
-var _unlock_stream: AudioStreamWAV
-
-# Battle SFX
-var _battle_start_stream: AudioStreamWAV
-var _melee_hit_stream: AudioStreamWAV
-var _heavy_hit_stream: AudioStreamWAV
-var _shield_block_stream: AudioStreamWAV
-var _bow_shot_stream: AudioStreamWAV
-var _unit_defeat_stream: AudioStreamWAV
-var _victory_stream: AudioStreamWAV
-var _defeat_stream: AudioStreamWAV
+# Procedural fallback only for events missing an OGG clip (e.g. loss chord)
+var _loss_fallback: AudioStreamWAV
 
 
 func _ready() -> void:
 	_rng.randomize()
-	for i in POOL_SIZE:
+	for i in COMBAT_POOL_SIZE:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.bus = &"Master"
 		add_child(p)
-		_players.append(p)
+		_combat_players.append(p)
+	for i in RESERVED_POOL_SIZE:
+		var rp: AudioStreamPlayer = AudioStreamPlayer.new()
+		rp.bus = &"Master"
+		add_child(rp)
+		_reserved_players.append(rp)
 
-	# UI feedback
-	_click_stream = _make_tone(540.0, 680.0, 0.045, 0.14)
-	_confirm_stream = _make_tone(480.0, 760.0, 0.085, 0.18)
-	_back_stream = _make_tone(420.0, 300.0, 0.06, 0.14)
-	_unlock_stream = _make_chord([523.25, 659.25, 783.99], 0.22, 0.20)
-
-	# Battle SFX (all original synthesized waveforms)
-	_battle_start_stream = _make_sequence([
-		[293.66, 392.0, 0.14, 0.22],
-		[392.0, 523.25, 0.22, 0.24],
-	])
-	_melee_hit_stream = _make_impact(920.0, 260.0, 0.075, 0.18, 0.45)
-	_heavy_hit_stream = _make_impact(220.0, 68.0, 0.14, 0.26, 0.55)
-	_shield_block_stream = _make_impact(1280.0, 820.0, 0.09, 0.16, 0.18)
-	_bow_shot_stream = _make_twang(340.0, 740.0, 0.095, 0.14)
-	_unit_defeat_stream = _make_tone(320.0, 110.0, 0.11, 0.15)
-	_victory_stream = _make_sequence([
-		[392.0, 392.0, 0.11, 0.20],
-		[523.25, 523.25, 0.11, 0.22],
-		[659.25, 659.25, 0.28, 0.24],
-	])
-	_defeat_stream = _make_sequence([
+	_load_banks()
+	_loss_fallback = _make_sequence([
 		[329.63, 293.66, 0.16, 0.18],
 		[246.94, 220.0, 0.26, 0.18],
 	])
+	_banks[&"loss"] = [_loss_fallback]
+
+
+func _load_banks() -> void:
+	for event_key in SFX_FILES.keys():
+		var paths: Array = SFX_FILES[event_key] as Array
+		var loaded: Array[AudioStream] = []
+		for path in paths:
+			if ResourceLoader.exists(String(path)):
+				var s: AudioStream = load(String(path)) as AudioStream
+				if s != null:
+					loaded.append(s)
+		if loaded.is_empty():
+			# Fallback procedural tone keeps audio alive if files are removed
+			loaded.append(_make_tone(480.0, 360.0, 0.08, 0.14))
+		_banks[event_key] = loaded
+		_last_variant[event_key] = -1
+		_shuffle_bags[event_key] = []
+
+
+func get_loaded_clip_count() -> int:
+	var total: int = 0
+	for k in _banks.keys():
+		total += (_banks[k] as Array).size()
+	return total
 
 
 func play_click() -> void:
-	_play(_click_stream, &"click", 35, 0.96, 1.05, 0.0)
+	_play_event(&"click", true, 35, 0.96, 1.05, -2.5)
 	_vibrate(10)
 
 
 func play_confirm() -> void:
-	_play(_confirm_stream, &"confirm", 50, 0.98, 1.03, 0.0)
+	_play_event(&"confirm", true, 50, 0.98, 1.03, -2.0)
 	_vibrate(18)
 
 
 func play_back() -> void:
-	_play(_back_stream, &"back", 45, 0.97, 1.03, 0.0)
+	_play_event(&"back", true, 45, 0.97, 1.03, -2.5)
 	_vibrate(8)
 
 
 func play_unlock() -> void:
-	_play(_unlock_stream, &"unlock", 80, 1.0, 1.0, 0.0)
+	_play_event(&"unlock", true, 80, 1.0, 1.0, -1.0)
 	_vibrate(28)
 
 
 func play_battle_event(event_name: StringName) -> void:
 	match event_name:
 		&"start":
-			_play(_battle_start_stream, &"start", 200, 1.0, 1.0, 0.0)
+			_play_event(&"start", true, 220, 0.98, 1.02, -1.5)
 		&"melee_hit":
-			_play(_melee_hit_stream, &"melee_hit", 70, 0.88, 1.18, -3.5)
+			_play_event(&"melee_hit", false, 72, 0.88, 1.16, -6.5)
 		&"heavy_hit":
-			_play(_heavy_hit_stream, &"heavy_hit", 115, 0.90, 1.08, -1.5)
+			_play_event(&"heavy_hit", false, 115, 0.90, 1.08, -3.5)
 			_vibrate(14)
 		&"shield_block":
-			_play(_shield_block_stream, &"shield_block", 90, 0.92, 1.12, -3.0)
+			_play_event(&"shield_block", false, 95, 0.90, 1.14, -6.0)
 		&"bow_shot":
-			_play(_bow_shot_stream, &"bow_shot", 80, 0.90, 1.16, -4.0)
+			_play_event(&"bow_shot", false, 85, 0.90, 1.16, -7.0)
 		&"defeat":
-			_play(_unit_defeat_stream, &"defeat", 85, 0.86, 1.14, -3.5)
+			_play_event(&"defeat", false, 90, 0.86, 1.14, -6.0)
 		&"victory":
-			_play(_victory_stream, &"victory", 300, 1.0, 1.0, 0.0)
+			_play_event(&"victory", true, 300, 1.0, 1.0, -1.0)
 			_vibrate(35)
 		&"loss":
-			_play(_defeat_stream, &"loss", 300, 1.0, 1.0, 0.0)
+			_play_event(&"loss", true, 300, 1.0, 1.0, -2.0)
 
 
-func _play(
-	stream: AudioStreamWAV,
-	key: StringName,
+func _pick_shuffled_stream(event_key: StringName) -> AudioStream:
+	if not _banks.has(event_key):
+		return null
+	var clips: Array = _banks[event_key] as Array
+	if clips.is_empty():
+		return null
+	if clips.size() == 1:
+		return clips[0] as AudioStream
+
+	var bag: Array = _shuffle_bags.get(event_key, []) as Array
+	if bag.is_empty():
+		for i in clips.size():
+			bag.append(i)
+		bag.shuffle()
+		# Prevent immediate back-to-back repeat across reshuffle boundary
+		var prev: int = int(_last_variant.get(event_key, -1))
+		if bag.size() >= 2 and int(bag[0]) == prev:
+			var swap_idx: int = _rng.randi_range(1, bag.size() - 1)
+			var tmp: Variant = bag[0]
+			bag[0] = bag[swap_idx]
+			bag[swap_idx] = tmp
+		_shuffle_bags[event_key] = bag
+
+	var chosen: int = int(bag.pop_front())
+	_last_variant[event_key] = chosen
+	return clips[chosen] as AudioStream
+
+
+func _play_event(
+	event_key: StringName,
+	reserved: bool,
 	cooldown_ms: int,
 	pitch_min: float,
 	pitch_max: float,
 	volume_db: float
 ) -> void:
-	if stream == null:
-		return
 	if not bool(SaveManager.get_setting("sfx_enabled", true)):
 		return
 	var now_ms: int = Time.get_ticks_msec()
-	var last_ms: int = int(_last_play_ms.get(key, -99999))
+	var last_ms: int = int(_last_play_ms.get(event_key, -99999))
 	if now_ms - last_ms < cooldown_ms:
 		return
-	_last_play_ms[key] = now_ms
+	var stream: AudioStream = _pick_shuffled_stream(event_key)
+	if stream == null:
+		return
+	_last_play_ms[event_key] = now_ms
 
-	var player: AudioStreamPlayer = _players[_next_index]
-	_next_index = (_next_index + 1) % POOL_SIZE
+	var player: AudioStreamPlayer
+	if reserved:
+		player = _reserved_players[_next_reserved_idx]
+		_next_reserved_idx = (_next_reserved_idx + 1) % RESERVED_POOL_SIZE
+	else:
+		player = _combat_players[_next_combat_idx]
+		_next_combat_idx = (_next_combat_idx + 1) % COMBAT_POOL_SIZE
+
 	player.stream = stream
 	player.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
 	player.volume_db = volume_db
@@ -149,61 +242,7 @@ func _make_tone(freq_start: float, freq_end: float, duration: float, volume: flo
 		var freq: float = lerpf(freq_start, freq_end, t)
 		var env: float = sin(t * PI) * (1.0 - t * 0.35)
 		phase += TAU * freq / float(SAMPLE_RATE)
-		var sample: float = sin(phase) * volume * env
-		bytes.encode_s16(i * 2, clampi(int(sample * 32767.0), -32768, 32767))
-	return _wrap_wav(bytes)
-
-
-func _make_impact(freq_start: float, freq_end: float, duration: float, volume: float, noise_mix: float) -> AudioStreamWAV:
-	var count: int = maxi(1, int(SAMPLE_RATE * duration))
-	var bytes: PackedByteArray = PackedByteArray()
-	bytes.resize(count * 2)
-	var phase: float = 0.0
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = int(freq_start * 13.0)
-	for i in count:
-		var t: float = float(i) / float(count)
-		var env: float = pow(1.0 - t, 1.8)
-		var freq: float = lerpf(freq_start, freq_end, t)
-		phase += TAU * freq / float(SAMPLE_RATE)
-		var tone: float = sin(phase)
-		var noise: float = rng.randf_range(-1.0, 1.0)
-		var sample: float = lerpf(tone, noise, noise_mix) * volume * env
-		bytes.encode_s16(i * 2, clampi(int(sample * 32767.0), -32768, 32767))
-	return _wrap_wav(bytes)
-
-
-func _make_twang(freq_start: float, freq_end: float, duration: float, volume: float) -> AudioStreamWAV:
-	var count: int = maxi(1, int(SAMPLE_RATE * duration))
-	var bytes: PackedByteArray = PackedByteArray()
-	bytes.resize(count * 2)
-	var phase: float = 0.0
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 404
-	for i in count:
-		var t: float = float(i) / float(count)
-		var env: float = pow(1.0 - t, 1.35) * minf(1.0, t * 14.0)
-		var freq: float = lerpf(freq_start, freq_end, pow(t, 0.45))
-		phase += TAU * freq / float(SAMPLE_RATE)
-		var pluck: float = sin(phase) * 0.72 + sin(phase * 2.0) * 0.18 + rng.randf_range(-0.18, 0.18)
-		var sample: float = pluck * volume * env
-		bytes.encode_s16(i * 2, clampi(int(sample * 32767.0), -32768, 32767))
-	return _wrap_wav(bytes)
-
-
-func _make_chord(freqs: Array, duration: float, volume: float) -> AudioStreamWAV:
-	var count: int = maxi(1, int(SAMPLE_RATE * duration))
-	var bytes: PackedByteArray = PackedByteArray()
-	bytes.resize(count * 2)
-	var inv: float = 1.0 / maxf(1.0, float(freqs.size()))
-	for i in count:
-		var t: float = float(i) / float(count)
-		var env: float = sin(t * PI) * (1.0 - t * 0.25)
-		var acc: float = 0.0
-		for f in freqs:
-			acc += sin(TAU * float(f) * (float(i) / float(SAMPLE_RATE)))
-		var sample: float = acc * inv * volume * env
-		bytes.encode_s16(i * 2, clampi(int(sample * 32767.0), -32768, 32767))
+		bytes.encode_s16(i * 2, clampi(int(sin(phase) * volume * env * 32767.0), -32768, 32767))
 	return _wrap_wav(bytes)
 
 

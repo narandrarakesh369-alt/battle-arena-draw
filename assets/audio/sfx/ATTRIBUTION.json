@@ -1,0 +1,199 @@
+{
+  "melee_hit": [
+    {
+      "file": "melee_hit_0.ogg",
+      "id": "rpg-audio_knifeSlice",
+      "pack": "rpg-audio",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/rpg-audio"
+    },
+    {
+      "file": "melee_hit_1.ogg",
+      "id": "rpg-audio_knifeSlice2",
+      "pack": "rpg-audio",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/rpg-audio"
+    },
+    {
+      "file": "melee_hit_2.ogg",
+      "id": "impact-sounds_impactMetal_heavy_000",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "melee_hit_3.ogg",
+      "id": "impact-sounds_impactMetal_heavy_001",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    }
+  ],
+  "heavy_hit": [
+    {
+      "file": "heavy_hit_0.ogg",
+      "id": "impact-sounds_impactPunch_heavy_000",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "heavy_hit_1.ogg",
+      "id": "impact-sounds_impactPunch_heavy_001",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "heavy_hit_2.ogg",
+      "id": "impact-sounds_impactPunch_heavy_002",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    }
+  ],
+  "shield_block": [
+    {
+      "file": "shield_block_0.ogg",
+      "id": "impact-sounds_impactPlate_heavy_000",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "shield_block_1.ogg",
+      "id": "impact-sounds_impactPlate_heavy_001",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "shield_block_2.ogg",
+      "id": "impact-sounds_impactPlate_heavy_002",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    }
+  ],
+  "bow_shot": [
+    {
+      "file": "bow_shot_0.ogg",
+      "id": "rpg-audio_drawKnife1",
+      "pack": "rpg-audio",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/rpg-audio"
+    },
+    {
+      "file": "bow_shot_1.ogg",
+      "id": "rpg-audio_drawKnife2",
+      "pack": "rpg-audio",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/rpg-audio"
+    },
+    {
+      "file": "bow_shot_2.ogg",
+      "id": "rpg-audio_drawKnife3",
+      "pack": "rpg-audio",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/rpg-audio"
+    }
+  ],
+  "defeat": [
+    {
+      "file": "defeat_0.ogg",
+      "id": "rpg-audio_dropLeather",
+      "pack": "rpg-audio",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/rpg-audio"
+    },
+    {
+      "file": "defeat_1.ogg",
+      "id": "interface-sounds_drop_001",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    },
+    {
+      "file": "defeat_2.ogg",
+      "id": "interface-sounds_drop_002",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    }
+  ],
+  "click": [
+    {
+      "file": "click_0.ogg",
+      "id": "interface-sounds_select_001",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    },
+    {
+      "file": "click_1.ogg",
+      "id": "interface-sounds_select_002",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    }
+  ],
+  "confirm": [
+    {
+      "file": "confirm_0.ogg",
+      "id": "interface-sounds_confirmation_001",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    },
+    {
+      "file": "confirm_1.ogg",
+      "id": "interface-sounds_confirmation_002",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    }
+  ],
+  "back": [
+    {
+      "file": "back_0.ogg",
+      "id": "interface-sounds_back_001",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    },
+    {
+      "file": "back_1.ogg",
+      "id": "interface-sounds_back_002",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    }
+  ],
+  "start": [
+    {
+      "file": "start_0.ogg",
+      "id": "impact-sounds_impactBell_heavy_000",
+      "pack": "impact-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/impact-sounds"
+    }
+  ],
+  "unlock": [
+    {
+      "file": "unlock_0.ogg",
+      "id": "interface-sounds_confirmation_003",
+      "pack": "interface-sounds",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/interface-sounds"
+    }
+  ],
+  "victory": [
+    {
+      "file": "victory_0.ogg",
+      "id": "music-jingles_jingles_HIT00",
+      "pack": "music-jingles",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/music-jingles"
+    }
+  ]
+}
