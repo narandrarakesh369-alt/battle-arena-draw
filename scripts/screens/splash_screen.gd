@@ -1,154 +1,129 @@
 extends Control
-## Animated medieval comic splash screen matching Battle Arena Draw's valley aesthetic.
-## Automatically transitions to the Main Menu after a short delay (or tap to skip).
+## Full-screen illustrated Loading / Splash screen for Battle Arena Draw.
+## Displays the user's epic Red vs Blue castle loading artwork with a pixel-locked,
+## live-animated gold-bordered blue progress bar (0% -> 100%) covering the static bar.
+## Auto-advances to the Main Menu (or tap anywhere to skip).
 
-const AUTO_ADVANCE_SECONDS: float = 1.65
+const AUTO_ADVANCE_SECONDS: float = 1.9
+const ART_SIZE: Vector2 = Vector2(1280.0, 720.0)
+const BAR_RECT_DESIGN: Rect2 = Rect2(262.0, 612.0, 756.0, 70.0)
 
 var _elapsed: float = 0.0
 var _advanced: bool = false
-var _card: PanelContainer
-var _progress_fill: ColorRect
-var _progress_bg: Panel
+var _bar_frame: Panel
+var _bar_track: Panel
+var _bar_fill: ColorRect
+var _bar_shine: ColorRect
+var _bar_spark: ColorRect
+var _pct_lbl: Label
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ComicUI.add_valley_backdrop(self, 0.08)
+	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	# Chibi face-off flanking warriors (subtle bounce entrance)
-	var left_champ: TextureRect = TextureRect.new()
-	left_champ.texture = load("res://assets/sprites/army/red_commander.png") as Texture2D
-	left_champ.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	left_champ.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	left_champ.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	left_champ.offset_left = 70.0
-	left_champ.offset_right = 270.0
-	left_champ.offset_top = -120.0
-	left_champ.offset_bottom = 140.0
-	left_champ.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(left_champ)
+	var bg: TextureRect = TextureRect.new()
+	bg.texture = load("res://assets/sprites/loading_bg.jpg") as Texture2D
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
 
-	var right_champ: TextureRect = TextureRect.new()
-	right_champ.texture = load("res://assets/sprites/army/blue_commander.png") as Texture2D
-	right_champ.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	right_champ.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	right_champ.flip_h = true
-	right_champ.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	right_champ.offset_left = -270.0
-	right_champ.offset_right = -70.0
-	right_champ.offset_top = -120.0
-	right_champ.offset_bottom = 140.0
-	right_champ.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(right_champ)
+	# Outer gold-trimmed progress frame covering the static bar across all aspect ratios
+	_bar_frame = Panel.new()
+	_bar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame_style: StyleBoxFlat = StyleBoxFlat.new()
+	frame_style.bg_color = Color(0.05, 0.05, 0.07, 1.0)
+	frame_style.border_color = Color(0.98, 0.78, 0.16, 1.0)
+	frame_style.set_border_width_all(6)
+	frame_style.set_corner_radius_all(28)
+	frame_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	frame_style.shadow_size = 8
+	_bar_frame.add_theme_stylebox_override("panel", frame_style)
+	add_child(_bar_frame)
 
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-
-	_card = PanelContainer.new()
-	_card.custom_minimum_size = Vector2(560, 0)
-	_card.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT, ComicUI.GOLD_BORDER, 24, 5, 16, 36, 26))
-	_card.modulate.a = 0.0
-	_card.scale = Vector2(0.92, 0.92)
-	center.add_child(_card)
-
-	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	_card.add_child(col)
-
-	var logo_wrap: Control = Control.new()
-	logo_wrap.custom_minimum_size = Vector2(260, 128)
-	logo_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(logo_wrap)
-
-	var slash: TextureRect = TextureRect.new()
-	slash.texture = load("res://assets/sprites/title_slash.png") as Texture2D
-	slash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	slash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	slash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	logo_wrap.add_child(slash)
-
-	var swords: TextureRect = TextureRect.new()
-	swords.texture = load("res://assets/sprites/crossed_swords.png") as Texture2D
-	swords.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	swords.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	swords.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	swords.offset_left = -28.0
-	swords.offset_right = 28.0
-	swords.offset_top = -18.0
-	swords.offset_bottom = 12.0
-	logo_wrap.add_child(swords)
-
-	var l1: Label = ComicUI.outlined_label("BATTLE", 30, Color.WHITE, 7)
-	l1.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	l1.offset_top = 4.0
-	l1.offset_bottom = 42.0
-	logo_wrap.add_child(l1)
-
-	var l2: Label = ComicUI.outlined_label("ARENA", 28, Color.WHITE, 7)
-	l2.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	l2.offset_top = 36.0
-	l2.offset_bottom = 74.0
-	logo_wrap.add_child(l2)
-
-	var l3: Label = ComicUI.outlined_label("DRAW", 44, Color(1.0, 0.82, 0.12, 1.0), 8)
-	l3.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	l3.offset_top = 68.0
-	l3.offset_bottom = 126.0
-	logo_wrap.add_child(l3)
-
-	var subtitle: Label = Label.new()
-	subtitle.text = "Sketch your army. Command the clash."
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 18)
-	subtitle.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
-	col.add_child(subtitle)
-
-	_progress_bg = Panel.new()
-	_progress_bg.custom_minimum_size = Vector2(320, 14)
-	_progress_bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_bar_track = Panel.new()
+	_bar_track.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bar_track.offset_left = 8.0
+	_bar_track.offset_top = 8.0
+	_bar_track.offset_right = -8.0
+	_bar_track.offset_bottom = -8.0
+	_bar_track.clip_contents = true
+	_bar_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var track_style: StyleBoxFlat = StyleBoxFlat.new()
-	track_style.bg_color = Color(0.24, 0.18, 0.12, 0.85)
-	track_style.border_color = ComicUI.INK
-	track_style.set_border_width_all(2)
-	track_style.set_corner_radius_all(7)
-	_progress_bg.add_theme_stylebox_override("panel", track_style)
-	col.add_child(_progress_bg)
+	track_style.bg_color = Color(0.06, 0.07, 0.09, 1.0)
+	track_style.set_corner_radius_all(22)
+	_bar_track.add_theme_stylebox_override("panel", track_style)
+	_bar_frame.add_child(_bar_track)
 
-	_progress_fill = ColorRect.new()
-	_progress_fill.color = Color(0.98, 0.78, 0.16, 1.0)
-	_progress_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	_progress_fill.anchor_right = 0.0
-	_progress_fill.offset_left = 0.0
-	_progress_fill.offset_top = 0.0
-	_progress_fill.offset_right = 0.0
-	_progress_fill.offset_bottom = 0.0
-	_progress_bg.clip_contents = true
-	_progress_bg.add_child(_progress_fill)
+	# Glowing royal-to-cyan live fill
+	_bar_fill = ColorRect.new()
+	_bar_fill.color = Color(0.08, 0.62, 1.0, 1.0)
+	_bar_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_bar_fill.anchor_right = 0.0
+	_bar_fill.offset_left = 0.0
+	_bar_fill.offset_top = 0.0
+	_bar_fill.offset_right = 0.0
+	_bar_fill.offset_bottom = 0.0
+	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_track.add_child(_bar_fill)
 
-	var hint: Label = Label.new()
-	hint.text = "Tap anywhere to continue"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", ComicUI.BROWN_SUB)
-	col.add_child(hint)
+	# Top glossy specular highlight strip
+	_bar_shine = ColorRect.new()
+	_bar_shine.color = Color(0.75, 0.94, 1.0, 0.42)
+	_bar_shine.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_bar_shine.anchor_bottom = 0.40
+	_bar_shine.offset_left = 0.0
+	_bar_shine.offset_top = 0.0
+	_bar_shine.offset_right = 0.0
+	_bar_shine.offset_bottom = 0.0
+	_bar_shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_fill.add_child(_bar_shine)
 
-	_card.pivot_offset = Vector2(280, 140)
-	var tw: Tween = create_tween().set_parallel(true)
-	tw.tween_property(_card, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(_card, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Tweens2D.add_appear(create_tween(), left_champ, {"default_scale": Vector2.ONE, "duration": 0.55})
-	Tweens2D.add_appear(create_tween(), right_champ, {"default_scale": Vector2.ONE, "duration": 0.55})
+	# Bright golden-white spark at the leading edge
+	_bar_spark = ColorRect.new()
+	_bar_spark.color = Color(1.0, 0.97, 0.72, 0.92)
+	_bar_spark.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	_bar_spark.offset_left = -10.0
+	_bar_spark.offset_right = 0.0
+	_bar_spark.offset_top = 0.0
+	_bar_spark.offset_bottom = 0.0
+	_bar_spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_fill.add_child(_bar_spark)
+
+	_pct_lbl = ComicUI.outlined_label("0%", 28, Color.WHITE, 6)
+	_pct_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pct_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_frame.add_child(_pct_lbl)
+
+	resized.connect(_layout_bar)
+	call_deferred("_layout_bar")
+
+
+func _layout_bar() -> void:
+	if _bar_frame == null:
+		return
+	var vp: Vector2 = size
+	if vp.x <= 2.0 or vp.y <= 2.0:
+		vp = ART_SIZE
+	var scale_f: float = maxf(vp.x / ART_SIZE.x, vp.y / ART_SIZE.y)
+	var origin: Vector2 = (vp - ART_SIZE * scale_f) * 0.5
+	_bar_frame.position = origin + BAR_RECT_DESIGN.position * scale_f
+	_bar_frame.size = BAR_RECT_DESIGN.size * scale_f
 
 
 func _process(delta: float) -> void:
 	if _advanced:
 		return
 	_elapsed += delta
-	var ratio: float = clampf(_elapsed / AUTO_ADVANCE_SECONDS, 0.0, 1.0)
-	_progress_fill.anchor_right = ratio
-	if _elapsed >= AUTO_ADVANCE_SECONDS:
+	var raw_t: float = clampf(_elapsed / AUTO_ADVANCE_SECONDS, 0.0, 1.0)
+	# Smooth ease-out progress feel from 0% to 100%
+	var ratio: float = 1.0 - pow(1.0 - raw_t, 1.7)
+	_bar_fill.anchor_right = ratio
+	_bar_spark.visible = ratio > 0.02 and ratio < 0.995
+	_pct_lbl.text = "%d%%" % int(round(ratio * 100.0))
+	if _elapsed >= AUTO_ADVANCE_SECONDS + 0.12:
 		_advance()
 
 
