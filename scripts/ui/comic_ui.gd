@@ -204,90 +204,49 @@ static func outlined_label(txt: String, font_size: int, fill: Color, outline: in
 	return lbl
 
 
-## Draws the unified warm sandy stone-walled arena floor shared by Army Editor & Battle Arena.
+static var _arena_bg_tex: Texture2D = null
+
+
+## Draws the illustrated castle battlefield arena shared by Army Editor & Battle Arena.
+## Keeps zero grid lines and frames the subtle center divider inside the open sandy clearing.
 static func draw_arena_floor(
 	canvas: CanvasItem,
 	s: Vector2,
-	show_grid: bool,
+	_show_grid: bool,
 	divider_alpha: float = 0.45
 ) -> void:
 	if s.x <= 2.0 or s.y <= 2.0:
 		return
 
-	# Warm sunlit sand base + gentle center brightness band
-	canvas.draw_rect(Rect2(Vector2.ZERO, s), Color(0.945, 0.876, 0.742, 1.0), true)
-	canvas.draw_rect(Rect2(0.0, s.y * 0.18, s.x, s.y * 0.64), Color(0.975, 0.922, 0.812, 0.42), true)
+	if _arena_bg_tex == null and ResourceLoader.exists("res://assets/sprites/battlefield_arena_bg.jpg"):
+		_arena_bg_tex = load("res://assets/sprites/battlefield_arena_bg.jpg") as Texture2D
 
-	# Soft deterministic sand mottling patches (zero per-frame allocations)
-	var patches: Array = [
-		Vector3(0.14, 0.25, 42.0), Vector3(0.28, 0.74, 54.0), Vector3(0.41, 0.38, 36.0),
-		Vector3(0.62, 0.22, 48.0), Vector3(0.74, 0.68, 52.0), Vector3(0.86, 0.36, 40.0),
-		Vector3(0.20, 0.54, 30.0), Vector3(0.52, 0.78, 44.0), Vector3(0.80, 0.80, 32.0),
-	]
-	for p in patches:
-		var pv: Vector3 = p as Vector3
-		canvas.draw_circle(Vector2(pv.x * s.x, pv.y * s.y), pv.z, Color(0.875, 0.790, 0.640, 0.24))
+	if _arena_bg_tex != null:
+		# Aspect-cover crop so castles, bridge, waterfall & tents never stretch
+		var tex_sz: Vector2 = _arena_bg_tex.get_size()
+		var target_ratio: float = s.x / s.y
+		var src_ratio: float = tex_sz.x / maxf(1.0, tex_sz.y)
+		var src_rect: Rect2 = Rect2(Vector2.ZERO, tex_sz)
+		if src_ratio > target_ratio:
+			var crop_w: float = tex_sz.y * target_ratio
+			src_rect = Rect2((tex_sz.x - crop_w) * 0.5, 0.0, crop_w, tex_sz.y)
+		else:
+			var crop_h: float = tex_sz.x / maxf(0.01, target_ratio)
+			src_rect = Rect2(0.0, (tex_sz.y - crop_h) * 0.5, tex_sz.x, crop_h)
+		canvas.draw_texture_rect_region(_arena_bg_tex, Rect2(Vector2.ZERO, s), src_rect)
+	else:
+		# Minimal fallback warm sand if asset missing
+		canvas.draw_rect(Rect2(Vector2.ZERO, s), Color(0.945, 0.876, 0.742, 1.0), true)
 
-	# Subtle team territory wash
-	var rim: float = 12.0
-	canvas.draw_rect(Rect2(rim, rim, s.x * 0.5 - rim, s.y - rim * 2.0), Color(0.94, 0.26, 0.20, 0.045), true)
-	canvas.draw_rect(Rect2(s.x * 0.5, rim, s.x * 0.5 - rim, s.y - rim * 2.0), Color(0.16, 0.46, 0.94, 0.045), true)
-
-	# Low stone perimeter wall with subtle masonry seams
-	var wall_top: Color = Color(0.61, 0.57, 0.51, 0.88)
-	var wall_side: Color = Color(0.53, 0.49, 0.43, 0.90)
-	var wall_bot: Color = Color(0.46, 0.42, 0.37, 0.92)
-	var seam: Color = Color(0.30, 0.27, 0.23, 0.48)
-	canvas.draw_rect(Rect2(0.0, 0.0, s.x, rim), wall_top, true)
-	canvas.draw_rect(Rect2(0.0, s.y - rim, s.x, rim), wall_bot, true)
-	canvas.draw_rect(Rect2(0.0, 0.0, rim, s.y), wall_side, true)
-	canvas.draw_rect(Rect2(s.x - rim, 0.0, rim, s.y), wall_side, true)
-	var bx: float = 36.0
-	while bx < s.x - 16.0:
-		canvas.draw_line(Vector2(bx, 0.0), Vector2(bx, rim), seam, 1.5)
-		canvas.draw_line(Vector2(bx - 16.0, s.y - rim), Vector2(bx - 16.0, s.y), seam, 1.5)
-		bx += 54.0
-	var by: float = 36.0
-	while by < s.y - 16.0:
-		canvas.draw_line(Vector2(0.0, by), Vector2(rim, by), seam, 1.5)
-		canvas.draw_line(Vector2(s.x - rim, by), Vector2(s.x, by), seam, 1.5)
-		by += 48.0
-	# Inner wall cast shadow on sand
-	canvas.draw_rect(Rect2(rim, rim, s.x - rim * 2.0, 6.0), Color(0.24, 0.18, 0.12, 0.14), true)
-	canvas.draw_rect(Rect2(rim, rim, 5.0, s.y - rim * 2.0), Color(0.24, 0.18, 0.12, 0.10), true)
-
-	# Corner camp standards (Red left, Blue right)
-	var corners: Array = [
-		[Vector2(24.0, 24.0), UITheme.ACCENT_RED, UITheme.ACCENT_GOLD],
-		[Vector2(24.0, s.y - 24.0), UITheme.ACCENT_RED, UITheme.ACCENT_GOLD],
-		[Vector2(s.x - 24.0, 24.0), UITheme.ACCENT_BLUE, Color(0.95, 0.98, 1.0, 1.0)],
-		[Vector2(s.x - 24.0, s.y - 24.0), UITheme.ACCENT_BLUE, Color(0.95, 0.98, 1.0, 1.0)],
-	]
-	for c in corners:
-		var arr: Array = c as Array
-		var cp: Vector2 = arr[0] as Vector2
-		canvas.draw_circle(cp + Vector2(0, 2), 11.0, Color(0.10, 0.08, 0.06, 0.24))
-		canvas.draw_circle(cp, 10.5, Color(0.18, 0.14, 0.10, 0.90))
-		canvas.draw_circle(cp, 8.5, arr[1] as Color)
-		canvas.draw_circle(cp, 4.0, arr[2] as Color)
-
-	# Tactical grid (optional via Settings)
-	if show_grid:
-		var step: float = 48.0
-		var gcol: Color = Color(0.64, 0.54, 0.40, 0.26)
-		var x: float = step
-		while x < s.x - rim:
-			canvas.draw_line(Vector2(x, rim), Vector2(x, s.y - rim), gcol, 1.0)
-			x += step
-		var y: float = step
-		while y < s.y - rim:
-			canvas.draw_line(Vector2(rim, y), Vector2(s.x - rim, y), gcol, 1.0)
-			y += step
-
-	# Center dashed divider line
-	var cx: float = s.x * 0.5
-	var div_col: Color = Color(0.32, 0.25, 0.18, divider_alpha)
-	var dy: float = rim + 8.0
-	while dy < s.y - rim - 8.0:
-		canvas.draw_line(Vector2(cx, dy), Vector2(cx, minf(dy + 14.0, s.y - rim - 8.0)), div_col, 2.8)
-		dy += 26.0
+	# Subtle dashed center divider inside the open sandy clearing (never cuts across bridge/waterfall)
+	if divider_alpha > 0.02:
+		var cx: float = s.x * 0.5
+		var div_shadow: Color = Color(0.24, 0.16, 0.08, divider_alpha * 0.55)
+		var div_line: Color = Color(1.0, 0.96, 0.84, divider_alpha * 0.78)
+		var dy: float = s.y * 0.21
+		var dy_end: float = s.y * 0.82
+		while dy < dy_end:
+			var seg_end: float = minf(dy + 14.0, dy_end)
+			canvas.draw_line(Vector2(cx, dy + 1.0), Vector2(cx, seg_end + 1.0), div_shadow, 4.2)
+			canvas.draw_line(Vector2(cx, dy), Vector2(cx, seg_end), div_line, 2.4)
+			dy += 28.0

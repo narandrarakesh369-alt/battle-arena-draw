@@ -446,13 +446,22 @@ func _draw() -> void:
 			def != null and def.unit_type == UnitDefinition.UnitType.COMMANDER
 		)
 
-	# Sandbox army role labels inside the arena corners
+	# Sandbox army role pills framed cleanly along the upper sandy clearing
 	if GameState.current_mode == GameState.GameMode.SANDBOX:
 		var lbl_font: Font = ThemeDB.fallback_font
-		draw_string(lbl_font, Vector2(44.0, 29.0), "PLAYER ARMY", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.72, 0.14, 0.12, 0.90))
+		var p_txt: String = "PLAYER ARMY"
+		var p_w: float = lbl_font.get_string_size(p_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var p_rect: Rect2 = Rect2(s.x * 0.23, s.y * 0.16, p_w + 18.0, 22.0)
+		draw_rect(p_rect, Color(0.68, 0.12, 0.10, 0.88), true)
+		draw_rect(p_rect, Color(0.98, 0.80, 0.18, 0.95), false, 1.8)
+		draw_string(lbl_font, Vector2(p_rect.position.x + 9.0, p_rect.position.y + 15.5), p_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
 		var ai_tag: String = "COMPUTER ARMY (AI)"
 		var ai_w: float = lbl_font.get_string_size(ai_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		draw_string(lbl_font, Vector2(s.x - 44.0 - ai_w, 29.0), ai_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.10, 0.36, 0.78, 0.90))
+		var a_rect: Rect2 = Rect2(s.x * 0.77 - ai_w - 18.0, s.y * 0.16, ai_w + 18.0, 22.0)
+		draw_rect(a_rect, Color(0.10, 0.36, 0.80, 0.88), true)
+		draw_rect(a_rect, Color(0.98, 0.80, 0.18, 0.95), false, 1.8)
+		draw_string(lbl_font, Vector2(a_rect.position.x + 9.0, a_rect.position.y + 15.5), ai_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 	# Subtle empty hint centered on empty sides
 	if _units.is_empty():

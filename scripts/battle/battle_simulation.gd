@@ -94,6 +94,10 @@ func setup(draft_units: Array[Dictionary], p_arena_size: Vector2, p_rules: GameR
 	red_max_hp_sum = 0.0
 	blue_max_hp_sum = 0.0
 
+	var min_x: float = maxf(pad, arena_size.x * 0.11)
+	var max_x: float = maxf(min_x + 1.0, arena_size.x * 0.89)
+	var min_y: float = maxf(pad, arena_size.y * 0.19)
+	var max_y: float = maxf(min_y + 1.0, arena_size.y * 0.83)
 	for entry in draft_units:
 		var uid: StringName = StringName(entry.get("unit_id", &"infantry"))
 		var def: UnitDefinition = UnitCatalog.get_by_id(uid)
@@ -102,8 +106,8 @@ func setup(draft_units: Array[Dictionary], p_arena_size: Vector2, p_rules: GameR
 		var team: int = clampi(int(entry.get("team", 0)), 0, 1)
 		var norm: Vector2 = entry.get("norm_pos", Vector2(0.5, 0.5)) as Vector2
 		var pos: Vector2 = Vector2(
-			clampf(norm.x * arena_size.x, pad, arena_size.x - pad),
-			clampf(norm.y * arena_size.y, pad, arena_size.y - pad)
+			clampf(norm.x * arena_size.x, min_x, max_x),
+			clampf(norm.y * arena_size.y, min_y, max_y)
 		)
 		var bu: BattleUnit = BattleUnit.new()
 		bu.setup(next_id, def, team, pos, _rng.randf_range(0.0, TAU))
@@ -278,8 +282,8 @@ func _tick(dt: float) -> void:
 		u.pos += (u.vel + u.knockback_vel) * dt
 		u.knockback_vel = u.knockback_vel.move_toward(Vector2.ZERO, 420.0 * dt)
 
-		u.pos.x = clampf(u.pos.x, pad, arena_size.x - pad)
-		u.pos.y = clampf(u.pos.y, pad, arena_size.y - pad)
+		u.pos.x = clampf(u.pos.x, maxf(pad, arena_size.x * 0.11), arena_size.x * 0.89)
+		u.pos.y = clampf(u.pos.y, maxf(pad, arena_size.y * 0.19), arena_size.y * 0.83)
 
 	# Update pooled projectiles
 	_tick_projectiles(dt)

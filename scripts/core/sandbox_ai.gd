@@ -134,7 +134,7 @@ static func _make_ai_unit(uid: StringName, nx: float, ny: float) -> Dictionary:
 	var entry: Dictionary = FormationCodec.make_unit_entry(
 		uid,
 		int(GameState.Team.BLUE),
-		Vector2(clampf(nx, 0.54, 0.96), clampf(ny, 0.06, 0.94)),
+		Vector2(clampf(nx, 0.54, 0.85), clampf(ny, 0.22, 0.78)),
 		false
 	)
 	entry["ai_generated"] = true

@@ -30,11 +30,11 @@ static func clamp_point_to_battlefield(
 	mode: GameState.GameMode,
 	rules: GameRules
 ) -> Vector2:
-	var pad: float = rules.battlefield_padding
-	var min_x: float = pad
-	var max_x: float = maxf(pad + 1.0, canvas_size.x - pad)
-	var min_y: float = pad
-	var max_y: float = maxf(pad + 1.0, canvas_size.y - pad)
+	# Keep units cleanly inside the open sunlit sandy clearing of the castle arena
+	var min_x: float = maxf(rules.battlefield_padding, canvas_size.x * 0.115)
+	var max_x: float = maxf(min_x + 1.0, canvas_size.x * 0.885)
+	var min_y: float = maxf(rules.battlefield_padding, canvas_size.y * 0.20)
+	var max_y: float = maxf(min_y + 1.0, canvas_size.y * 0.82)
 
 	if is_divider_enforced(mode, rules):
 		var mid_x: float = canvas_size.x * 0.5
