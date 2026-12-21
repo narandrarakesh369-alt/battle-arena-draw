@@ -32,9 +32,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ComicUI.add_valley_backdrop(self, 0.06)
 
-	# Resolve default speed from settings
-	var default_spd: float = float(SaveManager.get_setting("default_battle_speed", 1.0))
-	var opts: PackedFloat32Array = GameState.rules.default_speed_options
+	var is_sb: bool = GameState.current_mode == GameState.GameMode.SANDBOX
+	var opts: PackedFloat32Array = SandboxAI.get_speed_options() if is_sb else GameState.rules.default_speed_options
+	var default_spd: float = SandboxAI.get_speed_multiplier(GameState.sandbox_difficulty) if is_sb else float(SaveManager.get_setting("default_battle_speed", 1.0))
 	for i in opts.size():
 		if is_equal_approx(opts[i], default_spd):
 			_speed_index = i
@@ -80,21 +80,37 @@ func _start_simulation(seed_val: int, replay_flag: bool) -> void:
 	_overlay.visible = false
 
 	_sim = BattleSimulation.new()
-	_sim.speed_multiplier = GameState.rules.default_speed_options[_speed_index]
+	var is_sb: bool = GameState.current_mode == GameState.GameMode.SANDBOX
+	var opts: PackedFloat32Array = SandboxAI.get_speed_options() if is_sb else GameState.rules.default_speed_options
+	_sim.speed_multiplier = opts[clampi(_speed_index, 0, opts.size() - 1)]
+	_speed_btn.text = SandboxAI.format_speed(_sim.speed_multiplier)
 	_sim.counts_changed.connect(_on_counts_changed)
 	_sim.battle_finished.connect(_on_battle_finished)
 	_sim.sound_event.connect(_on_sim_sound_event)
+	_sim.performance_warning.connect(func(msg: String) -> void:
+		if _seed_lbl != null:
+			_seed_lbl.text = "⚠ " + msg
+	)
 	_sim.setup(GameState.draft_units, _view.size, GameState.rules, GameState.battle_seed)
 	AudioManager.play_battle_event(&"start")
 
 	_view.simulation = _sim
 	_started = true
 	_results_btn.text = "Results →"
-	_seed_lbl.text = "%s • Seed #%d%s" % [
-		GameState.get_mode_display_name(),
-		GameState.battle_seed,
-		" • REPLAY" if GameState.is_replay else "",
-	]
+	if is_sb:
+		var prof: Dictionary = SandboxAI.get_profile(GameState.sandbox_difficulty)
+		_seed_lbl.text = "Sandbox • %s (%s) • Seed #%d%s" % [
+			String(prof["name"]),
+			SandboxAI.format_speed(float(prof["speed"])),
+			GameState.battle_seed,
+			" • REPLAY" if GameState.is_replay else "",
+		]
+	else:
+		_seed_lbl.text = "%s • Seed #%d%s" % [
+			GameState.get_mode_display_name(),
+			GameState.battle_seed,
+			" • REPLAY" if GameState.is_replay else "",
+		]
 	_refresh_live_hud()
 	_view.queue_redraw()
 
@@ -224,12 +240,14 @@ func _build_top_hud() -> PanelContainer:
 	)
 	row.add_child(_pause_btn)
 
-	_speed_btn = ComicUI.make_glossy_button("%.1fx" % GameState.rules.default_speed_options[_speed_index], Color(0.16, 0.44, 0.86, 1.0), Color.WHITE, 14, 14, Vector2(64, 40))
+	var init_opts: PackedFloat32Array = SandboxAI.get_speed_options() if GameState.current_mode == GameState.GameMode.SANDBOX else GameState.rules.default_speed_options
+	_speed_btn = ComicUI.make_glossy_button(SandboxAI.format_speed(init_opts[clampi(_speed_index, 0, init_opts.size() - 1)]), Color(0.16, 0.44, 0.86, 1.0), Color.WHITE, 14, 14, Vector2(72, 40))
 	_speed_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
-		_speed_index = (_speed_index + 1) % GameState.rules.default_speed_options.size()
-		var spd: float = GameState.rules.default_speed_options[_speed_index]
-		_speed_btn.text = "%.1fx" % spd
+		var opts: PackedFloat32Array = SandboxAI.get_speed_options() if GameState.current_mode == GameState.GameMode.SANDBOX else GameState.rules.default_speed_options
+		_speed_index = (_speed_index + 1) % opts.size()
+		var spd: float = opts[_speed_index]
+		_speed_btn.text = SandboxAI.format_speed(spd)
 		if _sim != null:
 			_sim.speed_multiplier = spd
 	)
@@ -386,8 +404,12 @@ func _on_counts_changed(_red_alive: int, _blue_alive: int) -> void:
 func _refresh_live_hud() -> void:
 	if _sim == null:
 		return
-	_red_count_lbl.text = "RED: %d/%d" % [_sim.red_alive, _sim.red_initial]
-	_blue_count_lbl.text = "BLUE: %d/%d" % [_sim.blue_alive, _sim.blue_initial]
+	if _sim.is_sandbox:
+		_red_count_lbl.text = "PLAYER: %d/%d" % [_sim.red_alive, _sim.red_initial]
+		_blue_count_lbl.text = "COMPUTER (AI): %d/%d" % [_sim.blue_alive, _sim.blue_initial]
+	else:
+		_red_count_lbl.text = "RED: %d/%d" % [_sim.red_alive, _sim.red_initial]
+		_blue_count_lbl.text = "BLUE: %d/%d" % [_sim.blue_alive, _sim.blue_initial]
 	_timer_lbl.text = "%.1fs" % _sim.elapsed_time
 	var red_pct: float = clampf(_sim.red_hp_sum / maxf(1.0, _sim.red_max_hp_sum), 0.0, 1.0)
 	var blue_pct: float = clampf(_sim.blue_hp_sum / maxf(1.0, _sim.blue_max_hp_sum), 0.0, 1.0)
@@ -439,7 +461,14 @@ func _on_battle_finished(result: Dictionary) -> void:
 	var mvp: String = String(result.get("mvp_unit", "—"))
 	var ach_list: Array = result.get("achievements_unlocked", []) as Array
 	var extra: String = "\n+%d Coins Earned • MVP: %s (%d DMG)" % [coins, mvp, int(result.get("mvp_damage", 0))]
-	if bool(result.get("is_replay", false)):
+	if bool(result.get("is_sandbox", false)):
+		extra = "\nSandbox (%s • %s) • MVP: %s (%d DMG) • No Campaign Rewards" % [
+			SandboxAI.get_difficulty_name(int(result.get("sandbox_difficulty", 0))),
+			SandboxAI.format_speed(float(result.get("sandbox_speed", 1.0))),
+			mvp,
+			int(result.get("mvp_damage", 0)),
+		]
+	elif bool(result.get("is_replay", false)):
 		extra = "\nReplay complete • MVP: %s (%d DMG)" % [mvp, int(result.get("mvp_damage", 0))]
 	elif not ach_list.is_empty():
 		extra += "\nAchievement: %s!" % ", ".join(PackedStringArray(ach_list))

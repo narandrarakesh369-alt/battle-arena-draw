@@ -22,6 +22,10 @@ var _save_modal: Control
 var _save_name_edit: LineEdit
 var _code_edit: LineEdit
 var _slots_box: VBoxContainer
+var _sandbox_diff_btns: Dictionary = {}
+var _sandbox_status_lbl: Label
+var _start_btn: Button
+var _ai_last_matched_player_count: int = -1
 
 
 func _ready() -> void:
@@ -41,6 +45,8 @@ func _ready() -> void:
 	margin.add_child(root_col)
 
 	root_col.add_child(_build_top_toolbar())
+	if GameState.current_mode == GameState.GameMode.SANDBOX:
+		root_col.add_child(_build_sandbox_setup_bar())
 	root_col.add_child(_build_middle_area())
 	root_col.add_child(_build_bottom_palette())
 	_build_toast_banner()
@@ -49,6 +55,12 @@ func _ready() -> void:
 	_canvas.load_initial_units(_resolve_initial_units())
 	if GameState.current_mode == GameState.GameMode.CAMPAIGN:
 		GameState.active_team = GameState.Team.RED
+	elif GameState.current_mode == GameState.GameMode.SANDBOX:
+		# Always auto-prepare AI opponent before starting; NEVER auto-start battle!
+		if _canvas.count_team(GameState.Team.BLUE) == 0:
+			_regenerate_sandbox_ai(false)
+		else:
+			_ai_last_matched_player_count = _canvas.count_team(GameState.Team.RED)
 	if not SaveManager.is_unit_unlocked(GameState.selected_unit_id):
 		GameState.selected_unit_id = &"infantry"
 	_refresh_ui()
@@ -147,10 +159,82 @@ func _build_top_toolbar() -> PanelContainer:
 	)
 	row.add_child(save_btn)
 
-	var start_btn: Button = ComicUI.make_glossy_button("START ▶", Color(0.16, 0.68, 0.20), Color.WHITE, 17, 14, Vector2(128, 42))
-	start_btn.pressed.connect(_on_start_battle_pressed)
-	row.add_child(start_btn)
+	_start_btn = ComicUI.make_glossy_button("START BATTLE ▶" if GameState.current_mode == GameState.GameMode.SANDBOX else "START ▶", Color(0.16, 0.68, 0.20), Color.WHITE, 16, 14, Vector2(158 if GameState.current_mode == GameState.GameMode.SANDBOX else 128, 42))
+	_start_btn.pressed.connect(_on_start_battle_pressed)
+	row.add_child(_start_btn)
 	return bar
+
+
+func _build_sandbox_setup_bar() -> PanelContainer:
+	var bar: PanelContainer = PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", ComicUI.make_style(Color(0.12, 0.18, 0.29, 0.96), ComicUI.GOLD_BORDER, 14, 3, 4, 12, 5))
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	bar.add_child(row)
+
+	var d_hdr: Label = ComicUI.outlined_label("AI DIFFICULTY:", 12, Color(1.0, 0.88, 0.38), 3)
+	row.add_child(d_hdr)
+
+	_sandbox_diff_btns.clear()
+	for diff_idx in 4:
+		var prof: Dictionary = SandboxAI.get_profile(diff_idx)
+		var btn_txt: String = "%s %s" % [String(prof["name"]), SandboxAI.format_speed(float(prof["speed"]))]
+		var btn: Button = ComicUI.make_glossy_button(btn_txt, Color(0.22, 0.28, 0.40), Color.WHITE, 12, 10, Vector2(114, 32))
+		btn.pressed.connect(func() -> void:
+			AudioManager.play_confirm()
+			GameState.sandbox_difficulty = diff_idx
+			_regenerate_sandbox_ai(true)
+			_refresh_ui()
+		)
+		_sandbox_diff_btns[diff_idx] = btn
+		row.add_child(btn)
+
+	_sandbox_status_lbl = Label.new()
+	_sandbox_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sandbox_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sandbox_status_lbl.add_theme_font_size_override("font_size", 12)
+	_sandbox_status_lbl.add_theme_color_override("font_color", Color(0.88, 0.95, 1.0, 1.0))
+	row.add_child(_sandbox_status_lbl)
+
+	var regen_btn: Button = ComicUI.make_glossy_button("↻ Regenerate AI", Color(0.16, 0.48, 0.90), Color.WHITE, 12, 10, Vector2(126, 32))
+	regen_btn.pressed.connect(func() -> void:
+		AudioManager.play_confirm()
+		_regenerate_sandbox_ai(true)
+		_refresh_ui()
+	)
+	row.add_child(regen_btn)
+
+	var reset_btn: Button = ComicUI.make_glossy_button("Reset Army", Color(0.76, 0.22, 0.18), Color.WHITE, 12, 10, Vector2(96, 32))
+	reset_btn.pressed.connect(func() -> void:
+		AudioManager.play_back()
+		_canvas.clear_team(GameState.Team.RED)
+		_show_toast("Player Army cleared. Computer AI stands ready!")
+		_refresh_ui()
+	)
+	row.add_child(reset_btn)
+	return bar
+
+
+func _regenerate_sandbox_ai(show_msg: bool) -> void:
+	GameState.sandbox_ai_seed = int(Time.get_ticks_usec()) & 0x7FFFFFFF
+	var player_units: Array[Dictionary] = []
+	for u in _canvas.get_units():
+		if int(u.get("team", 0)) == int(GameState.Team.RED):
+			player_units.append(u)
+	var ai_units: Array[Dictionary] = SandboxAI.generate_opponent_army(
+		player_units.size(),
+		GameState.sandbox_difficulty,
+		GameState.sandbox_ai_seed
+	)
+	var combined: Array[Dictionary] = []
+	combined.append_array(player_units)
+	combined.append_array(ai_units)
+	_ai_last_matched_player_count = player_units.size()
+	_canvas.apply_preset_units(combined, false)
+	if show_msg:
+		var prof: Dictionary = SandboxAI.get_profile(GameState.sandbox_difficulty)
+		_show_toast("AI Ready: %s (%d units • %s • %s)" % [String(prof["name"]), ai_units.size(), String(prof["formation"]), SandboxAI.format_speed(float(prof["speed"]))])
 
 
 func _build_middle_area() -> HBoxContainer:
@@ -175,7 +259,7 @@ func _build_middle_area() -> HBoxContainer:
 	team_hdr.add_theme_color_override("font_color", ComicUI.BROWN_SUB)
 	tcol.add_child(team_hdr)
 
-	_red_btn = ComicUI.make_glossy_button("RED (Left)", Color(0.84, 0.18, 0.14), Color.WHITE, 13, 12, Vector2(0, 42))
+	_red_btn = ComicUI.make_glossy_button("PLAYER ARMY" if GameState.current_mode == GameState.GameMode.SANDBOX else "RED (Left)", Color(0.84, 0.18, 0.14), Color.WHITE, 12 if GameState.current_mode == GameState.GameMode.SANDBOX else 13, 12, Vector2(0, 42))
 	_red_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		GameState.active_team = GameState.Team.RED
@@ -184,7 +268,7 @@ func _build_middle_area() -> HBoxContainer:
 	)
 	tcol.add_child(_red_btn)
 
-	_blue_btn = ComicUI.make_glossy_button("BLUE (Right)", Color(0.14, 0.44, 0.88), Color.WHITE, 13, 12, Vector2(0, 42))
+	_blue_btn = ComicUI.make_glossy_button("COMPUTER (AI)" if GameState.current_mode == GameState.GameMode.SANDBOX else "BLUE (Right)", Color(0.14, 0.44, 0.88), Color.WHITE, 12 if GameState.current_mode == GameState.GameMode.SANDBOX else 13, 12, Vector2(0, 42))
 	_blue_btn.disabled = GameState.current_mode == GameState.GameMode.CAMPAIGN
 	_blue_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
@@ -486,7 +570,14 @@ func _refresh_saved_slots() -> void:
 
 
 func _on_start_battle_pressed() -> void:
-	if _canvas.count_team(GameState.Team.RED) == 0 or _canvas.count_team(GameState.Team.BLUE) == 0:
+	if GameState.current_mode == GameState.GameMode.SANDBOX:
+		if _canvas.count_team(GameState.Team.RED) == 0:
+			AudioManager.play_back()
+			_show_toast("Draw at least 1 unit for your PLAYER ARMY first!")
+			return
+		if _canvas.count_team(GameState.Team.BLUE) == 0:
+			_regenerate_sandbox_ai(false)
+	elif _canvas.count_team(GameState.Team.RED) == 0 or _canvas.count_team(GameState.Team.BLUE) == 0:
 		AudioManager.play_back()
 		_show_toast("Place at least 1 unit on BOTH Red and Blue teams!")
 		return
@@ -504,9 +595,24 @@ func _show_toast(msg: String) -> void:
 
 
 func _refresh_ui() -> void:
-	var max_team: int = ArmyUnitSpawner.get_max_units_per_team(GameState.current_mode, GameState.rules)
-	_red_count_lbl.text = "RED: %d/%d" % [_canvas.count_team(GameState.Team.RED), max_team]
-	_blue_count_lbl.text = "BLUE: %d/%d" % [_canvas.count_team(GameState.Team.BLUE), max_team]
+	var red_n: int = _canvas.count_team(GameState.Team.RED)
+	var blue_n: int = _canvas.count_team(GameState.Team.BLUE)
+	if ArmyUnitSpawner.is_unlimited_mode(GameState.current_mode):
+		_red_count_lbl.text = "PLAYER: %d (∞)" % red_n
+		_blue_count_lbl.text = "AI: %d (∞)" % blue_n
+		var prof: Dictionary = SandboxAI.get_profile(GameState.sandbox_difficulty)
+		if _sandbox_status_lbl != null:
+			var drift: String = " • Tap Regenerate to match" if (red_n > 0 and absi(red_n - _ai_last_matched_player_count) >= 6) else ""
+			_sandbox_status_lbl.text = "AI Ready • %s • %s%s" % [String(prof["formation"]), SandboxAI.format_speed(float(prof["speed"])), drift]
+		for diff_idx in _sandbox_diff_btns.keys():
+			var d_btn: Button = _sandbox_diff_btns[diff_idx] as Button
+			var active_d: bool = (int(diff_idx) == GameState.sandbox_difficulty)
+			var d_col: Color = SandboxAI.get_accent_color(int(diff_idx)) if active_d else Color(0.20, 0.26, 0.36, 0.95)
+			d_btn.add_theme_stylebox_override("normal", ComicUI.make_style(d_col, ComicUI.GOLD_BORDER if active_d else ComicUI.INK, 10, 3 if active_d else 2, 2, 8, 4))
+	else:
+		var max_team: int = ArmyUnitSpawner.get_max_units_per_team(GameState.current_mode, GameState.rules)
+		_red_count_lbl.text = "RED: %d/%d" % [red_n, max_team]
+		_blue_count_lbl.text = "BLUE: %d/%d" % [blue_n, max_team]
 	_undo_btn.disabled = not _canvas.can_undo()
 	_redo_btn.disabled = not _canvas.can_redo()
 	_brush_size_lbl.text = "Size: %d px" % int(_canvas.brush_size)

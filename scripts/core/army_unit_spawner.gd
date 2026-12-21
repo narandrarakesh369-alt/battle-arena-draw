@@ -4,10 +4,17 @@ extends RefCounted
 ## Keeps spawn density, brush spread, team divider enforcement, and unit caps configurable.
 
 
+const UNLIMITED: int = -1
+
+
 static func get_max_units_per_team(mode: GameState.GameMode, rules: GameRules) -> int:
 	if mode == GameState.GameMode.SANDBOX:
-		return maxi(60, int(rules.hard_max_total_units * 0.5))
+		return UNLIMITED
 	return clampi(int(SaveManager.get_setting("max_units_per_team", rules.default_max_units_per_team)), 10, 60)
+
+
+static func is_unlimited_mode(mode: GameState.GameMode) -> bool:
+	return mode == GameState.GameMode.SANDBOX
 
 
 static func is_divider_enforced(mode: GameState.GameMode, rules: GameRules) -> bool:

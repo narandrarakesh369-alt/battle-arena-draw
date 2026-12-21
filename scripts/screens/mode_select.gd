@@ -214,7 +214,7 @@ func _build_cards_grid() -> void:
 	var c2: Control = _build_mode_card(
 		GameState.GameMode.SANDBOX,
 		"Sandbox Mode",
-		"Paint freely anywhere on the canvas with relaxed placement rules to experiment with huge formations.",
+		"Unlimited Player armies vs adaptive AI opponent across Easy (1.0x), Moderate (1.25x), Hard (1.5x), and Insane (2.0x).",
 		"OPEN SANDBOX",
 		"✓ Available",
 		Color(0.16, 0.62, 0.22, 1.0),

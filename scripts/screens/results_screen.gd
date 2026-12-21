@@ -111,7 +111,10 @@ func _build_latest_battle_card() -> PanelContainer:
 	sub_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sub_pill.add_theme_stylebox_override("panel", ComicUI.make_style(ComicUI.PARCHMENT_DARK, ComicUI.INK, 10, 2, 0, 14, 3))
 	var sub: Label = Label.new()
-	sub.text = "%s • %.1fs • Seed #%d" % [String(r.get("mode", "")), float(r.get("duration", 0.0)), int(r.get("seed", 0))]
+	var mode_tag: String = String(r.get("mode", ""))
+	if bool(r.get("is_sandbox", false)):
+		mode_tag = "Sandbox • %s (%s)" % [SandboxAI.get_difficulty_name(int(r.get("sandbox_difficulty", 0))), SandboxAI.format_speed(float(r.get("sandbox_speed", 1.0)))]
+	sub.text = "%s • %.1fs • Seed #%d" % [mode_tag, float(r.get("duration", 0.0)), int(r.get("seed", 0))]
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
 	sub_pill.add_child(sub)
@@ -170,11 +173,12 @@ func _build_latest_battle_card() -> PanelContainer:
 	mvp_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mvp_row.add_child(mvp_ico)
 	var mvp_lbl: Label = Label.new()
-	mvp_lbl.text = "%s (%s) — %d Damage  •  Coins +%d" % [
+	var reward_txt: String = "No Coins (Sandbox)" if bool(r.get("is_sandbox", false)) else ("Coins +%d" % (0 if bool(r.get("is_replay", false)) else int(r.get("coins_earned", 0))))
+	mvp_lbl.text = "%s (%s) — %d Damage  •  %s" % [
 		mvp_name,
 		GameState.get_team_name(mvp_team as GameState.Team),
 		int(r.get("mvp_damage", 0)),
-		0 if bool(r.get("is_replay", false)) else int(r.get("coins_earned", 0)),
+		reward_txt,
 	]
 	mvp_lbl.add_theme_font_size_override("font_size", 14)
 	mvp_lbl.add_theme_color_override("font_color", ComicUI.BROWN_TEXT)
@@ -224,6 +228,8 @@ func _build_lifetime_card() -> PanelContainer:
 	grid.add_child(_stat_tile("Blue Wins", str(SaveManager.get_stat("blue_wins")), UITheme.ACCENT_BLUE))
 	grid.add_child(_stat_tile("Draws", str(SaveManager.get_stat("draws")), ComicUI.BROWN_SUB))
 	grid.add_child(_stat_tile("Deployed", str(SaveManager.get_stat("total_units_deployed")), Color(0.14, 0.58, 0.24)))
+	grid.add_child(_stat_tile("Sandbox Wins", "%d / %d" % [SaveManager.get_stat("sandbox_player_wins"), SaveManager.get_stat("sandbox_battles")], Color(0.12, 0.44, 0.88)))
+	grid.add_child(_stat_tile("Largest Army", str(SaveManager.get_stat("sandbox_largest_army")), Color(0.76, 0.44, 0.08)))
 
 	var achs: Array = SaveManager.get_achievements()
 	var ach_rib: PanelContainer = ComicUI.make_ribbon_banner("Achievements (%d / 5)" % achs.size(), Color(0.46, 0.26, 0.14), 240.0, 15)

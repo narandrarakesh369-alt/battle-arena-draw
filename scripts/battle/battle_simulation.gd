@@ -10,6 +10,7 @@ extends RefCounted
 signal counts_changed(red_alive: int, blue_alive: int)
 signal battle_finished(result: Dictionary)
 signal sound_event(event_name: StringName)
+signal performance_warning(message: String)
 
 const WINNER_DRAW: int = -1
 const RETARGET_INTERVAL: float = 0.22
@@ -23,8 +24,13 @@ var seed_value: int = 1
 var is_running: bool = false
 var is_paused: bool = false
 var is_finished: bool = false
+var is_sandbox: bool = false
+var sandbox_difficulty: int = 0
 var speed_multiplier: float = 1.0
 var elapsed_time: float = 0.0
+var _ai_profile: Dictionary = {}
+var _perf_warned: bool = false
+var _slow_tick_streak: int = 0
 
 var units: Array[BattleUnit] = []
 var projectiles: Array[Dictionary] = []
@@ -61,13 +67,24 @@ func setup(draft_units: Array[Dictionary], p_arena_size: Vector2, p_rules: GameR
 	is_finished = false
 	is_paused = false
 	is_running = true
+	is_sandbox = GameState.current_mode == GameState.GameMode.SANDBOX
+	sandbox_difficulty = clampi(GameState.sandbox_difficulty, 0, 3)
+	_ai_profile = SandboxAI.get_profile(sandbox_difficulty) if is_sandbox else {}
+	_perf_warned = false
+	_slow_tick_streak = 0
 	_aura_timer = 0.0
 	_last_reported_red = -1
 	_last_reported_blue = -1
 	replay_events.clear()
 	units.clear()
 
-	_init_pools()
+	# Count draft size & archers first so object pools scale gracefully for huge Sandbox battles
+	var draft_count: int = draft_units.size()
+	var archer_count: int = 0
+	for entry in draft_units:
+		if StringName(entry.get("unit_id", &"")) == &"archer":
+			archer_count += 1
+	_init_pools(draft_count, archer_count)
 
 	var pad: float = rules.battlefield_padding
 	var next_id: int = 0
@@ -102,9 +119,9 @@ func setup(draft_units: Array[Dictionary], p_arena_size: Vector2, p_rules: GameR
 	_update_commander_auras()
 
 
-func _init_pools() -> void:
+func _init_pools(unit_count: int = 100, archer_count: int = 20) -> void:
 	projectiles.clear()
-	var psize: int = maxi(32, rules.projectile_pool_size)
+	var psize: int = maxi(rules.projectile_pool_size, archer_count * 4)
 	for i in psize:
 		projectiles.append({
 			"active": false,
@@ -120,7 +137,7 @@ func _init_pools() -> void:
 	_next_proj_idx = 0
 
 	effects.clear()
-	var esize: int = maxi(24, rules.effect_pool_size)
+	var esize: int = clampi(maxi(rules.effect_pool_size, unit_count * 2), 96, 360)
 	for i in esize:
 		effects.append({
 			"active": false,
@@ -153,13 +170,23 @@ func step(raw_delta: float) -> void:
 	if not is_running:
 		return
 
-	# Sub-step high speeds so arrows & steering stay accurate at 2x-3x
+	# Sub-step high speeds so arrows & steering stay accurate at 1.25x-3x
+	var t_start: int = Time.get_ticks_usec()
 	var steps: int = maxi(1, int(ceil(dt / 0.02)))
 	var sub_dt: float = dt / float(steps)
 	for _s in steps:
 		_tick(sub_dt)
 		if is_finished:
 			break
+	# Graceful runtime performance warning if sustained simulation steps get heavy
+	var step_ms: float = float(Time.get_ticks_usec() - t_start) / 1000.0
+	if step_ms > 15.0:
+		_slow_tick_streak += 1
+		if _slow_tick_streak >= 10 and not _perf_warned:
+			_perf_warned = true
+			performance_warning.emit("Heavy battle (%d units): frame rate may dip on mobile." % units.size())
+	else:
+		_slow_tick_streak = maxi(0, _slow_tick_streak - 1)
 
 
 func _tick(dt: float) -> void:
@@ -190,12 +217,14 @@ func _tick(dt: float) -> void:
 		if u.cooldown_timer > 0.0:
 			u.cooldown_timer -= dt
 
-		# Acquire or refresh enemy target
+		# Acquire or refresh enemy target (difficulty-aware reaction & intelligence for AI in Sandbox)
+		var is_ai_unit: bool = is_sandbox and u.team == int(GameState.Team.BLUE)
 		u.retarget_timer -= dt
 		var target: BattleUnit = _get_valid_target(u)
 		if target == null or u.retarget_timer <= 0.0:
-			u.retarget_timer = RETARGET_INTERVAL + _rng.randf_range(0.0, 0.08)
-			target = _find_nearest_enemy(u)
+			var interval: float = float(_ai_profile.get("retarget_interval", RETARGET_INTERVAL)) if is_ai_unit else RETARGET_INTERVAL
+			u.retarget_timer = interval + _rng.randf_range(0.0, 0.06)
+			target = _find_best_enemy(u, is_ai_unit)
 			u.target_id = target.id if target != null else -1
 
 		# Steering: pursue target + separation from nearby units
@@ -207,11 +236,13 @@ func _tick(dt: float) -> void:
 				var dir: Vector2 = to_target / dist
 				u.facing_x = 1.0 if dir.x >= 0.0 else -1.0
 				var desired_range: float = u.def.attack_range
+				var spd_factor: float = float(_ai_profile.get("aggression", 1.0)) if is_ai_unit else 1.0
+				var kite_factor: float = float(_ai_profile.get("kite_factor", 0.45)) if is_ai_unit else 0.45
 				if dist > desired_range:
-					move_vec += dir * u.def.move_speed
-				elif u.def.attack_style == UnitDefinition.AttackStyle.RANGED and dist < desired_range * 0.42:
+					move_vec += dir * (u.def.move_speed * spd_factor)
+				elif u.def.attack_style == UnitDefinition.AttackStyle.RANGED and dist < desired_range * 0.45:
 					# Slight kiting step backward when enemies get too close
-					move_vec -= dir * (u.def.move_speed * 0.45)
+					move_vec -= dir * (u.def.move_speed * kite_factor)
 
 				if dist <= desired_range + 4.0 and u.cooldown_timer <= 0.0:
 					_perform_attack(u, target, dir)
@@ -297,15 +328,51 @@ func _get_valid_target(u: BattleUnit) -> BattleUnit:
 	return null
 
 
-func _find_nearest_enemy(u: BattleUnit) -> BattleUnit:
+func _find_best_enemy(u: BattleUnit, smart_ai: bool) -> BattleUnit:
+	var focus_low: float = float(_ai_profile.get("focus_low_hp", 0.0)) if smart_ai else 0.0
+	# Fast local spatial-grid search first (keeps large 200-500+ unit battles snappy)
+	var cx: int = int(floor(u.pos.x / SPATIAL_CELL_SIZE))
+	var cy: int = int(floor(u.pos.y / SPATIAL_CELL_SIZE))
 	var best: BattleUnit = null
-	var best_sq: float = INF
+	var best_score: float = INF
+	for ring in range(0, 4):
+		var found_in_ring: bool = false
+		for oy in range(-ring, ring + 1):
+			var row_key: int = (cy + oy) * _grid_cols
+			for ox in range(-ring, ring + 1):
+				if ring > 0 and absi(ox) != ring and absi(oy) != ring:
+					continue
+				var bucket_key: int = row_key + (cx + ox)
+				if not _spatial_grid.has(bucket_key):
+					continue
+				var bucket: Array = _spatial_grid[bucket_key] as Array
+				for idx in bucket:
+					var other: BattleUnit = units[int(idx)]
+					if not other.alive or other.team == u.team:
+						continue
+					found_in_ring = true
+					var d_sq: float = u.pos.distance_squared_to(other.pos)
+					var score: float = d_sq
+					if focus_low > 0.0:
+						var hp_pct: float = other.hp / maxf(1.0, other.max_hp)
+						score *= lerpf(1.0, 0.55 + hp_pct * 0.65, focus_low)
+					if score < best_score:
+						best_score = score
+						best = other
+		if found_in_ring and best != null:
+			return best
+
+	# Fallback full scan when enemies are far across the arena
 	for other in units:
 		if not other.alive or other.team == u.team:
 			continue
 		var d_sq: float = u.pos.distance_squared_to(other.pos)
-		if d_sq < best_sq:
-			best_sq = d_sq
+		var score: float = d_sq
+		if focus_low > 0.0:
+			var hp_pct: float = other.hp / maxf(1.0, other.max_hp)
+			score *= lerpf(1.0, 0.55 + hp_pct * 0.65, focus_low)
+		if score < best_score:
+			best_score = score
 			best = other
 	return best
 
@@ -515,7 +582,7 @@ func _finish_battle(winner: int) -> void:
 
 	var is_campaign: bool = GameState.current_mode == GameState.GameMode.CAMPAIGN
 	var coins_earned: int = 0
-	if not GameState.is_replay:
+	if not GameState.is_replay and not is_sandbox:
 		if is_campaign and winner == int(GameState.Team.RED):
 			coins_earned = 60 + GameState.campaign_level_index * 25
 		elif winner != WINNER_DRAW:
@@ -524,17 +591,26 @@ func _finish_battle(winner: int) -> void:
 			coins_earned = 10
 
 	var headline: String
-	if winner == int(GameState.Team.RED):
+	if is_sandbox:
+		if winner == int(GameState.Team.RED):
+			headline = "Player Army Wins!"
+		elif winner == int(GameState.Team.BLUE):
+			headline = "Computer Army Wins!"
+		else:
+			headline = "Draw!"
+	elif winner == int(GameState.Team.RED):
 		headline = "Red Team Wins!"
 	elif winner == int(GameState.Team.BLUE):
 		headline = "Blue Team Wins!"
 	else:
 		headline = "Draw!"
 
-	var summary: String = "%s • %.1fs • Red %d/%d alive • Blue %d/%d alive" % [
-		GameState.get_mode_display_name(),
+	var summary: String = "%s • %.1fs • %s %d/%d alive • %s %d/%d alive" % [
+		("%s (%s)" % [GameState.get_mode_display_name(), SandboxAI.get_difficulty_name(sandbox_difficulty)]) if is_sandbox else GameState.get_mode_display_name(),
 		elapsed_time,
+		"Player" if is_sandbox else "Red",
 		red_alive, red_initial,
+		"Computer" if is_sandbox else "Blue",
 		blue_alive, blue_initial,
 	]
 
@@ -546,6 +622,9 @@ func _finish_battle(winner: int) -> void:
 		"seed": seed_value,
 		"mode": GameState.get_mode_display_name(),
 		"is_campaign": is_campaign,
+		"is_sandbox": is_sandbox,
+		"sandbox_difficulty": sandbox_difficulty,
+		"sandbox_speed": SandboxAI.get_speed_multiplier(sandbox_difficulty) if is_sandbox else speed_multiplier,
 		"campaign_stage": GameState.campaign_level_index,
 		"red_total": red_initial,
 		"blue_total": blue_initial,

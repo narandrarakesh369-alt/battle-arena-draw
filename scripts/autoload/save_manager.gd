@@ -40,6 +40,16 @@ func _default_save_data() -> Dictionary:
 			"draws": 0,
 			"total_units_deployed": 0,
 			"total_units_defeated": 0,
+			"sandbox_battles": 0,
+			"sandbox_player_wins": 0,
+			"sandbox_ai_wins": 0,
+			"sandbox_draws": 0,
+			"sandbox_total_kills": 0,
+			"sandbox_largest_army": 0,
+			"sandbox_wins_easy": 0,
+			"sandbox_wins_moderate": 0,
+			"sandbox_wins_hard": 0,
+			"sandbox_wins_insane": 0,
 		},
 		"achievements": [],
 		"formations": {},
@@ -225,7 +235,27 @@ func record_battle_result(result: Dictionary) -> Array[String]:
 	var total_kills: int = int(result.get("red_kills", 0)) + int(result.get("blue_kills", 0))
 	stats["total_units_deployed"] = int(stats.get("total_units_deployed", 0)) + red_total + blue_total
 	stats["total_units_defeated"] = int(stats.get("total_units_defeated", 0)) + total_kills
+	var is_sandbox: bool = bool(result.get("is_sandbox", false))
+	if is_sandbox:
+		stats["sandbox_battles"] = int(stats.get("sandbox_battles", 0)) + 1
+		stats["sandbox_total_kills"] = int(stats.get("sandbox_total_kills", 0)) + total_kills
+		stats["sandbox_largest_army"] = maxi(int(stats.get("sandbox_largest_army", 0)), red_total + blue_total)
+		if winner == int(GameState.Team.RED):
+			stats["sandbox_player_wins"] = int(stats.get("sandbox_player_wins", 0)) + 1
+			var diff_keys: Array[String] = ["sandbox_wins_easy", "sandbox_wins_moderate", "sandbox_wins_hard", "sandbox_wins_insane"]
+			var d_idx: int = clampi(int(result.get("sandbox_difficulty", 0)), 0, 3)
+			var dk: String = diff_keys[d_idx]
+			stats[dk] = int(stats.get(dk, 0)) + 1
+		elif winner == int(GameState.Team.BLUE):
+			stats["sandbox_ai_wins"] = int(stats.get("sandbox_ai_wins", 0)) + 1
+		else:
+			stats["sandbox_draws"] = int(stats.get("sandbox_draws", 0)) + 1
 	data["stats"] = stats
+
+	# Sandbox never grants campaign progression, coins, or campaign achievements
+	if is_sandbox:
+		save_data()
+		return newly_unlocked
 
 	var coins_earned: int = int(result.get("coins_earned", 0))
 	if coins_earned > 0:

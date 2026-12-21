@@ -26,6 +26,8 @@ var active_team: Team = Team.RED
 var selected_unit_id: StringName = &"infantry"
 var battle_seed: int = 0
 var is_replay: bool = false
+var sandbox_difficulty: int = 0  # SandboxAI.Difficulty (0=Easy, 1=Moderate, 2=Hard, 3=Insane)
+var sandbox_ai_seed: int = 104729
 
 ## Drafted unit placements before combat begins.
 ## Each entry: {"unit_id": StringName, "team": int, "position": Vector2}
@@ -69,7 +71,7 @@ func get_mode_description(mode: GameMode) -> String:
 		GameMode.CUSTOM_DUEL:
 			return "Draw both Red and Blue armies on opposite sides, then launch a fair tactical clash."
 		GameMode.SANDBOX:
-			return "Unlimited experimentation anywhere on the field with relaxed team limits and free placement."
+			return "Unlimited armies vs adaptive AI opponent across Easy (1.0x), Moderate (1.25x), Hard (1.5x), and Insane (2.0x)."
 		GameMode.CAMPAIGN:
 			return "Battle handcrafted enemy formations across progressive stages to earn coins and unlocks."
 		GameMode.QUICK_SKIRMISH:

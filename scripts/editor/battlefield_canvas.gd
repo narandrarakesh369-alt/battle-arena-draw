@@ -40,6 +40,7 @@ var _stroke_start_snapshot: Array[Dictionary] = []
 var _stroke_spawned_count: int = 0
 var _cap_warned_this_stroke: bool = false
 var _divider_warned_this_stroke: bool = false
+var _perf_warned_level: int = 0
 var _pulse_time: float = 0.0
 
 
@@ -69,6 +70,7 @@ func load_initial_units(units: Array[Dictionary]) -> void:
 	_units = FormationCodec.duplicate_units(units)
 	_undo_stack.clear()
 	_redo_stack.clear()
+	_perf_warned_level = 0
 	_sync_to_game_state()
 	state_changed.emit()
 	queue_redraw()
@@ -318,21 +320,24 @@ func _try_spawn_single(raw_pos: Vector2, def: UnitDefinition, check_overlap: boo
 			feedback_message.emit("Draw %s units on the %s side of the dashed line." % [GameState.get_team_name(GameState.active_team), side_name])
 		return
 
-	var max_team: int = ArmyUnitSpawner.get_max_units_per_team(GameState.current_mode, GameState.rules)
-	if count_team(GameState.active_team) >= max_team:
-		if not _cap_warned_this_stroke:
-			_cap_warned_this_stroke = true
-			feedback_message.emit("%s team limit reached (%d units)." % [GameState.get_team_name(GameState.active_team), max_team])
-		return
+	var is_unlimited: bool = ArmyUnitSpawner.is_unlimited_mode(GameState.current_mode)
+	if not is_unlimited:
+		var max_team: int = ArmyUnitSpawner.get_max_units_per_team(GameState.current_mode, GameState.rules)
+		if count_team(GameState.active_team) >= max_team:
+			if not _cap_warned_this_stroke:
+				_cap_warned_this_stroke = true
+				feedback_message.emit("%s team limit reached (%d units)." % [GameState.get_team_name(GameState.active_team), max_team])
+			return
 
-	if _units.size() >= GameState.rules.hard_max_total_units:
-		if not _cap_warned_this_stroke:
-			_cap_warned_this_stroke = true
-			feedback_message.emit("Arena maximum reached (%d total units)." % GameState.rules.hard_max_total_units)
-		return
+		if _units.size() >= GameState.rules.hard_max_total_units:
+			if not _cap_warned_this_stroke:
+				_cap_warned_this_stroke = true
+				feedback_message.emit("Arena maximum reached (%d total units)." % GameState.rules.hard_max_total_units)
+			return
 
 	var clamped: Vector2 = ArmyUnitSpawner.clamp_point_to_battlefield(raw_pos, size, team_int, GameState.current_mode, GameState.rules)
-	if check_overlap and ArmyUnitSpawner.has_overlap(clamped, _units, size, def.radius * 1.45):
+	var overlap_mult: float = 1.05 if is_unlimited else 1.45
+	if check_overlap and ArmyUnitSpawner.has_overlap(clamped, _units, size, def.radius * overlap_mult):
 		return
 
 	var norm: Vector2 = Vector2(clamped.x / size.x, clamped.y / size.y)
@@ -341,6 +346,18 @@ func _try_spawn_single(raw_pos: Vector2, def: UnitDefinition, check_overlap: boo
 	_stroke_spawned_count += 1
 	if _stroke_spawned_count % 3 == 1:
 		AudioManager.play_click()
+	# Graceful performance advisory for very large Sandbox armies (never blocks placement!)
+	if is_unlimited:
+		var total_n: int = _units.size()
+		if total_n >= 400 and _perf_warned_level < 3:
+			_perf_warned_level = 3
+			feedback_message.emit("Large army (%d units): FPS may drop on lower-end Android devices." % total_n)
+		elif total_n >= 250 and _perf_warned_level < 2:
+			_perf_warned_level = 2
+			feedback_message.emit("Big Sandbox army (%d units) — performance depends on your device." % total_n)
+		elif total_n >= 150 and _perf_warned_level < 1:
+			_perf_warned_level = 1
+			feedback_message.emit("150+ units deployed! Keep an eye on device performance.")
 	state_changed.emit()
 
 
@@ -428,6 +445,14 @@ func _draw() -> void:
 			false,
 			def != null and def.unit_type == UnitDefinition.UnitType.COMMANDER
 		)
+
+	# Sandbox army role labels inside the arena corners
+	if GameState.current_mode == GameState.GameMode.SANDBOX:
+		var lbl_font: Font = ThemeDB.fallback_font
+		draw_string(lbl_font, Vector2(44.0, 29.0), "PLAYER ARMY", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.72, 0.14, 0.12, 0.90))
+		var ai_tag: String = "COMPUTER ARMY (AI)"
+		var ai_w: float = lbl_font.get_string_size(ai_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(lbl_font, Vector2(s.x - 44.0 - ai_w, 29.0), ai_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.10, 0.36, 0.78, 0.90))
 
 	# Subtle empty hint centered on empty sides
 	if _units.is_empty():
