@@ -133,14 +133,18 @@ try {
     $aabInfo = Get-Item $OutAab
     Write-Host ("[OK] Built AAB: {0} ({1:N2} MB)" -f $aabInfo.FullName, ($aabInfo.Length / 1MB)) -ForegroundColor Green
 
-    # 5. Verify AAB digital signature (strict check)
+    # 5. Verify AAB digital signature (non-strict: Play upload keys are self-signed, so -strict returns exit 4)
     Write-Host "Verifying AAB signature with jarsigner..." -ForegroundColor Cyan
-    & $Jarsigner -verify -strict $OutAab
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "jarsigner verification FAILED!"
+    $verifyOut = & $Jarsigner -verify $OutAab 2>&1
+    $verifyExit = $LASTEXITCODE
+    $verifyText = $verifyOut -join "`n"
+    if ($verifyExit -ne 0 -or $verifyText -notmatch "jar verified\.") {
+        Write-Host $verifyText
+        Write-Error "jarsigner verification FAILED (exit $verifyExit)!"
         exit 1
     }
-    Write-Host "[OK] jarsigner signature verification PASSED!" -ForegroundColor Green
+    Write-Host "[OK] jarsigner signature verification PASSED (jar verified; self-signed upload cert warning is normal for Google Play)." -ForegroundColor Green
+    & (Join-Path $JavaBin "keytool.exe") -printcert -jarfile $OutAab | Select-String -Pattern "Owner:|Valid from:|Subject Public Key Algorithm:|Signature algorithm name:|SHA256:"
 
     # 6. Verify AAB bundle structure
     Write-Host "Checking AAB internal structure..." -ForegroundColor Cyan

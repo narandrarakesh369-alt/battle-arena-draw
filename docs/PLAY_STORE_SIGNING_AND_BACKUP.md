@@ -28,7 +28,7 @@ What this script does safely:
    and saves the SHA-256 fingerprint (no password) to `backup_info.txt`.
 4. Extracts Godot 4.8's installed `android_source.zip` into `android\build\` (gitignored).
 5. Exports & signs **`build\BattleArenaDraw.aab`** using temporary in-memory environment variables (`GODOT_ANDROID_KEYSTORE_RELEASE_*`), then immediately clears them from memory.
-6. Verifies the AAB signature (`jarsigner -verify -strict`) and internal Play Bundle structure (`BundleConfig.pb`, `AndroidManifest.xml`, `dex/`, `lib/arm64-v8a/`, `META-INF/`).
+6. Verifies the AAB signature (`jarsigner -verify`, printing certificate details via `keytool -printcert -jarfile` — self-signed warnings under `-strict` are normal for Google Play upload keys) and internal Play Bundle structure (`BundleConfig.pb`, `AndroidManifest.xml`, `dex/`, `lib/arm64-v8a/`, `META-INF/`).
 
 ## Step 2: Re-building Future AAB Releases
 For future updates (`v0.6.0`, etc.), simply bump `version/code` and `version/name` in `export_presets.cfg` (both presets) and `update_checker.gd`, then re-run:
