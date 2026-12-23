@@ -17,6 +17,7 @@ var hp: float = 100.0
 var max_hp: float = 100.0
 var alive: bool = true
 var death_alpha: float = 1.0
+var death_progress: float = 0.0
 
 var target_id: int = -1
 var retarget_timer: float = 0.0
@@ -45,6 +46,7 @@ func setup(p_id: int, p_def: UnitDefinition, p_team: int, p_pos: Vector2, p_bob_
 	hp = p_def.max_health
 	alive = true
 	death_alpha = 1.0
+	death_progress = 0.0
 	target_id = -1
 	retarget_timer = 0.0
 	cooldown_timer = 0.15 + fmod(p_bob_phase, 0.35)

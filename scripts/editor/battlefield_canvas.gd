@@ -427,12 +427,11 @@ func _draw() -> void:
 		return (a["pos"] as Vector2).y < (b["pos"] as Vector2).y
 	)
 
-	var bob: float = sin(_pulse_time * 3.0) * 1.1
 	for item in draw_list:
 		var def: UnitDefinition = UnitCatalog.get_by_id(item["unit_id"])
 		var team: int = item["team"]
 		var facing: float = 1.0 if team == int(GameState.Team.RED) else -1.0
-		var phase_bob: float = bob if ((int((item["pos"] as Vector2).x) % 2) == 0) else -bob
+		var phase_bob: float = _pulse_time * 4.5 + float(int((item["pos"] as Vector2).x) % 6)
 		UnitRenderer.draw_unit(
 			self,
 			item["pos"] as Vector2,

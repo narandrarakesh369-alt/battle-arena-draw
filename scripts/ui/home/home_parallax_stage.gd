@@ -200,12 +200,15 @@ func _make_warrior_node(uid: StringName, team: int, nx: float, ny: float, sc: fl
 	sh.polygon = pts
 	holder.add_child(sh)
 
-	var spr: Sprite2D = Sprite2D.new()
-	spr.texture = UnitRenderer.get_unit_texture(uid, team)
+	var spr: AnimatedSprite2D = AnimatedSprite2D.new()
+	spr.sprite_frames = UnitRenderer.build_sprite_frames(uid, team)
 	spr.centered = true
-	spr.offset = Vector2(0.0, -70.0)
+	spr.offset = Vector2(0.0, -40.0)
 	var facing: float = 1.0 if team == 0 else -1.0
-	spr.scale = Vector2(facing * sc, sc)
+	var sheet_scale: float = sc * 1.92
+	spr.scale = Vector2(facing * sheet_scale, sheet_scale)
+	spr.play("walk")
+	spr.frame = int(phase) % 6
 	holder.add_child(spr)
 
 	add_child(holder)
@@ -320,25 +323,15 @@ func _animate_armies() -> void:
 	for list in [_red_units, _blue_units]:
 		for item in list:
 			var holder: Node2D = item["holder"] as Node2D
-			var spr: Sprite2D = item["sprite"] as Sprite2D
+			var spr: AnimatedSprite2D = item["sprite"] as AnimatedSprite2D
 			var team: int = int(item["team"])
 			var dir: float = 1.0 if team == 0 else -1.0
-			var sc: float = float(item["base_scale"])
-			var ph: float = float(item["phase"])
+			var sc: float = float(item["base_scale"]) * 1.92
 			holder.position = Vector2(float(item["nx"]) * s.x + shift * dir, float(item["ny"]) * s.y)
-
-			if _is_marching:
-				var bob: float = -absf(sin(_time * 8.0 + ph)) * 8.5 * sc
-				spr.position.y = bob
-				spr.rotation = sin(_time * 8.0 + ph) * 0.08 * dir
-				var sx: float = 1.0 + sin(_time * 16.0 + ph) * 0.035
-				var sy: float = 1.0 - sin(_time * 16.0 + ph) * 0.035
-				spr.scale = Vector2(dir * sc * sx, sc * sy)
-			else:
-				var breath: float = sin(_time * 2.8 + ph)
-				spr.position.y = 0.0
-				spr.rotation = breath * 0.02 * dir
-				spr.scale = Vector2(dir * sc * (1.0 - breath * 0.02), sc * (1.0 + breath * 0.025))
+			spr.scale = Vector2(dir * sc, sc)
+			var target_anim: StringName = &"walk" if _is_marching else &"idle"
+			if spr.animation != target_anim:
+				spr.play(target_anim)
 
 	if _red_dust != null:
 		_red_dust.position = Vector2(s.x * 0.18 + shift, s.y * 0.78)

@@ -1,0 +1,199 @@
+{
+  "frame_w": 112,
+  "frame_h": 112,
+  "cols": 6,
+  "rows": 5,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 6,
+      "fps": 6.0,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "frames": 6,
+      "fps": 10.0,
+      "loop": true
+    },
+    "attack": {
+      "row": 2,
+      "frames": 6,
+      "fps": 14.0,
+      "loop": false
+    },
+    "hit": {
+      "row": 3,
+      "frames": 6,
+      "fps": 14.0,
+      "loop": false
+    },
+    "die": {
+      "row": 4,
+      "frames": 6,
+      "fps": 10.0,
+      "loop": false
+    }
+  },
+  "total_sheets": 12,
+  "total_frames": 360,
+  "total_kb": 1557.0,
+  "sheets": [
+    {
+      "file": "res://assets/sprites/army/sheets/red_infantry_sheet.png",
+      "team": "red",
+      "unit_id": "infantry",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 120.1
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/red_archer_sheet.png",
+      "team": "red",
+      "unit_id": "archer",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 110.4
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/red_spearman_sheet.png",
+      "team": "red",
+      "unit_id": "spearman",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 101.2
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/red_shield_bearer_sheet.png",
+      "team": "red",
+      "unit_id": "shield_bearer",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 124.8
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/red_heavy_warrior_sheet.png",
+      "team": "red",
+      "unit_id": "heavy_warrior",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 175.3
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/red_commander_sheet.png",
+      "team": "red",
+      "unit_id": "commander",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 143.3
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/blue_infantry_sheet.png",
+      "team": "blue",
+      "unit_id": "infantry",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 121.8
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/blue_archer_sheet.png",
+      "team": "blue",
+      "unit_id": "archer",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 109.7
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/blue_spearman_sheet.png",
+      "team": "blue",
+      "unit_id": "spearman",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 109.0
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/blue_shield_bearer_sheet.png",
+      "team": "blue",
+      "unit_id": "shield_bearer",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 121.2
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/blue_heavy_warrior_sheet.png",
+      "team": "blue",
+      "unit_id": "heavy_warrior",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 171.6
+    },
+    {
+      "file": "res://assets/sprites/army/sheets/blue_commander_sheet.png",
+      "team": "blue",
+      "unit_id": "commander",
+      "width": 672,
+      "height": 560,
+      "frame_w": 112,
+      "frame_h": 112,
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "kb": 148.6
+    }
+  ]
+}

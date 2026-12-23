@@ -168,7 +168,8 @@ func step(raw_delta: float) -> void:
 		# Keep fading fallen markers and finishing death puffs smoothly after victory.
 		for u in units:
 			if not u.alive and u.death_alpha > 0.0:
-				u.death_alpha = maxf(0.0, u.death_alpha - dt * 0.75)
+				u.death_progress = minf(1.0, u.death_progress + dt * 1.45)
+				u.death_alpha = maxf(0.0, u.death_alpha - dt * 0.55)
 		_tick_effects(dt)
 		return
 
@@ -211,7 +212,8 @@ func _tick(dt: float) -> void:
 	for i in count:
 		var u: BattleUnit = units[i]
 		if not u.alive:
-			u.death_alpha = maxf(0.0, u.death_alpha - dt * 0.65)
+			u.death_progress = minf(1.0, u.death_progress + dt * 1.45)
+			u.death_alpha = maxf(0.0, u.death_alpha - dt * 0.52)
 			continue
 
 		u.bob_phase += dt * 7.5

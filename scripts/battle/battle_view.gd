@@ -39,11 +39,11 @@ func _draw() -> void:
 	if simulation == null:
 		return
 
-	# Draw defeated units tumbling flat & fading out (Die animation state)
+	# Draw defeated units playing their real 6-frame Die spritesheet animation
 	for u in simulation.units:
 		if u.alive or u.death_alpha <= 0.02:
 			continue
-		UnitRenderer.draw_fallen_unit(self, u.pos, u.def, u.team, u.facing_x, u.death_alpha)
+		UnitRenderer.draw_fallen_unit(self, u.pos, u.def, u.team, u.facing_x, u.death_alpha, u.death_progress)
 
 	# Depth-sort alive units
 	_draw_order.clear()
@@ -56,8 +56,6 @@ func _draw() -> void:
 
 	for u in _draw_order:
 		var moving: bool = u.vel.length_squared() > 25.0
-		var bob: float = -absf(sin(u.bob_phase)) * 3.8 if moving else sin(u.bob_phase * 0.35) * 1.4
-		var walk_tilt: float = sin(u.bob_phase) * 0.11 if moving else sin(u.bob_phase * 0.35) * 0.02
 		UnitRenderer.draw_unit(
 			self,
 			u.pos,
@@ -65,12 +63,12 @@ func _draw() -> void:
 			u.team,
 			u.facing_x,
 			u.hit_flash,
-			bob,
+			u.bob_phase,
 			u.hp / maxf(1.0, u.max_hp),
 			show_health_bars,
 			u.def.unit_type == UnitDefinition.UnitType.COMMANDER,
 			u.attack_swing,
-			walk_tilt,
+			0.0,
 			moving
 		)
 
