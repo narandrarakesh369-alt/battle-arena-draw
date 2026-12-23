@@ -4,10 +4,13 @@
 
 # Exported builds & signing credentials
 build/
+android/build/
+android/.build_version
 *.apk
 *.aab
 *.keystore
 *.jks
+*.jks.bak
 
 # OS / Editor files
 .DS_Store
